@@ -35,10 +35,10 @@
    [:> modal-header* {:title (tr "webgl.modals.webgl-unavailable.title")}]
 
    [:> modal-content* {:class (stl/css :modal-content)}
-    [:> text* {:as "p" :typography t/body-large}
+    [:> text* {:as "p" :typography t/body-large :class (stl/css :modal-text)}
      (tr "webgl.modals.webgl-unavailable.message")]
     [:hr {:class (stl/css :modal-divider)}]
-    [:> text* {:as "p" :typography t/body-medium}
+    [:> text* {:as "p" :typography t/body-medium :class (stl/css :modal-text)}
      (tr "webgl.modals.webgl-unavailable.troubleshooting.before")
      [:a {:href webgl-troubleshooting-url
           :target "_blank"
