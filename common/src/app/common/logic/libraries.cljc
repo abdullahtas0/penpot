@@ -22,6 +22,7 @@
    [app.common.geom.shapes.text :as gst]
    [app.common.logging :as log]
    [app.common.logic.shapes :as cls]
+   [app.common.logic.tokens-propagation :as cltp]
    [app.common.logic.variant-properties :as clvp]
    [app.common.math :as mth]
    [app.common.path-names :as cpn]
@@ -620,10 +621,15 @@
   If an asset id is given, only shapes linked to this particular asset will
   be synchronized.
 
-  If early-return? is true, stops as soon as the first change is generated."
+  If early-return? is true, stops as soon as the first change is generated.
+
+  `resolved-tokens` are the active tokens of the destination file resolved,
+  or nil to copy the values the main shapes hold."
   ([changes file-id asset-type asset-id library-id libraries current-file-id]
-   (generate-sync-file changes file-id asset-type asset-id library-id libraries current-file-id false))
+   (generate-sync-file changes file-id asset-type asset-id library-id libraries current-file-id false nil))
   ([changes file-id asset-type asset-id library-id libraries current-file-id early-return?]
+   (generate-sync-file changes file-id asset-type asset-id library-id libraries current-file-id early-return? nil))
+  ([changes file-id asset-type asset-id library-id libraries current-file-id early-return? resolved-tokens]
    (assert (contains? #{:colors :components :typographies} asset-type))
    (assert (or (nil? asset-id) (uuid? asset-id)))
    (assert (uuid? file-id))
@@ -652,7 +658,8 @@
                                             library-id
                                             container
                                             libraries
-                                            current-file-id)))))))))
+                                            current-file-id
+                                            resolved-tokens)))))))))
 
 (defn generate-sync-library
   "Generate changes to synchronize all shapes in all components of the
@@ -664,8 +671,10 @@
 
   If early-return? is true, stops as soon as the first change is generated."
   ([changes file-id asset-type asset-id library-id libraries current-file-id]
-   (generate-sync-library changes file-id asset-type asset-id library-id libraries current-file-id false))
+   (generate-sync-library changes file-id asset-type asset-id library-id libraries current-file-id false nil))
   ([changes file-id asset-type asset-id library-id libraries current-file-id early-return?]
+   (generate-sync-library changes file-id asset-type asset-id library-id libraries current-file-id early-return? nil))
+  ([changes file-id asset-type asset-id library-id libraries current-file-id early-return? resolved-tokens]
    (assert (contains? #{:colors :components :typographies} asset-type))
    (assert (or (nil? asset-id) (uuid? asset-id)))
    (assert (uuid? file-id))
@@ -694,12 +703,13 @@
                                             library-id
                                             (cfh/make-container local-component :component)
                                             libraries
-                                            current-file-id)))))))))
+                                            current-file-id
+                                            resolved-tokens)))))))))
 
 (defn- generate-sync-container
   "Generate changes to synchronize all shapes in a particular container (a page
   or a component) that use assets of the given type in the given library."
-  [changes asset-type asset-id library-id container libraries current-file-id]
+  [changes asset-type asset-id library-id container libraries current-file-id resolved-tokens]
 
   (if (cfh/page? container)
     (container-log :debug (:id container) :msg "Sync page in local file" :page-id (:id container))
@@ -729,7 +739,8 @@
                                         (assoc container :objects objects')
                                         shape'
                                         libraries
-                                        current-file-id)
+                                        current-file-id
+                                        resolved-tokens)
                    changes)))
         changes))))
 
@@ -758,16 +769,16 @@
 (defmulti generate-sync-shape
   "Generate changes to synchronize one shape from all assets of the given type
   that is using, in the given library."
-  (fn [asset-type _changes _library-id _container _shape _libraries _current-file-id] asset-type))
+  (fn [asset-type _changes _library-id _container _shape _libraries _current-file-id _resolved-tokens] asset-type))
 
 (defmethod generate-sync-shape :components
-  [_ changes _library-id container shape libraries current-file-id]
+  [_ changes _library-id container shape libraries current-file-id resolved-tokens]
   (let [shape-id  (:id shape)
         file      (get libraries current-file-id)]
-    (generate-sync-shape-direct changes file libraries container shape-id false)))
+    (generate-sync-shape-direct changes file libraries container shape-id false resolved-tokens)))
 
 (defmethod generate-sync-shape :colors
-  [_ changes library-id _ shape libraries _]
+  [_ changes library-id _ shape libraries _ _resolved-tokens]
   (shape-log :debug (:id shape) nil :msg "Sync colors of shape" :shape (:name shape))
 
   ;; Synchronize a shape that uses some colors of the library. The value of the
@@ -778,7 +789,7 @@
                        #(ctl/sync-colors % library-id library-colors))))
 
 (defmethod generate-sync-shape :typographies
-  [_ changes library-id container shape libraries _]
+  [_ changes library-id container shape libraries _ _resolved-tokens]
   (shape-log :debug (:id shape) nil :msg "Sync typographies of shape" :shape (:name shape))
 
   ;; Synchronize a shape that uses some typographies of the library. The attributes
@@ -933,44 +944,47 @@
 (defn generate-sync-shape-direct
   "Generate changes to synchronize one shape that is the root of a component
   instance, and all its children, from the given component."
-  [changes file libraries container shape-id reset?]
-  (shape-log :debug shape-id container
-             :msg "Sync shape direct" :shape-inst (str shape-id) :reset? reset?)
-  (let [shape-inst (ctn/get-shape container shape-id)
-        library    (dm/get-in libraries [(:component-file shape-inst) :data])
-        component  (ctkl/get-component library (:component-id shape-inst) true)]
-    (if (and (ctk/in-component-copy? shape-inst)
-             (or (ctf/direct-copy? shape-inst component container nil libraries) reset?)) ; In a normal sync, we don't want to sync remote mains, only direct/near
-      (let [shape-main (when component
-                         (if reset?
-                           ;; the reset is against the ref-shape, not against the original shape of the component
-                           (ctf/find-ref-shape file container libraries shape-inst)
-                           (ctf/get-ref-shape library component shape-inst)))
+  ([changes file libraries container shape-id reset?]
+   (generate-sync-shape-direct changes file libraries container shape-id reset? nil))
+  ([changes file libraries container shape-id reset? resolved-tokens]
+   (shape-log :debug shape-id container
+              :msg "Sync shape direct" :shape-inst (str shape-id) :reset? reset?)
+   (let [shape-inst (ctn/get-shape container shape-id)
+         library    (dm/get-in libraries [(:component-file shape-inst) :data])
+         component  (ctkl/get-component library (:component-id shape-inst) true)]
+     (if (and (ctk/in-component-copy? shape-inst)
+              (or (ctf/direct-copy? shape-inst component container nil libraries) reset?)) ; In a normal sync, we don't want to sync remote mains, only direct/near
+       (let [shape-main (when component
+                          (if reset?
+                            ;; the reset is against the ref-shape, not against the original shape of the component
+                            (ctf/find-ref-shape file container libraries shape-inst)
+                            (ctf/get-ref-shape library component shape-inst)))
 
-            initial-root?  (:component-root shape-inst)
+             initial-root?  (:component-root shape-inst)
 
-            root-inst      shape-inst
-            root-main      shape-main]
+             root-inst      shape-inst
+             root-main      shape-main]
 
-        (if component
-          (generate-sync-shape-direct-recursive changes
-                                                container
-                                                shape-inst
-                                                component
-                                                library
-                                                file
-                                                libraries
-                                                shape-main
-                                                root-inst
-                                                root-main
-                                                reset?
-                                                initial-root?
-                                                nil)
+         (if component
+           (generate-sync-shape-direct-recursive changes
+                                                 container
+                                                 shape-inst
+                                                 component
+                                                 library
+                                                 file
+                                                 libraries
+                                                 shape-main
+                                                 root-inst
+                                                 root-main
+                                                 reset?
+                                                 initial-root?
+                                                 nil
+                                                 resolved-tokens)
 
-          ;; If the component is not found, because the master component has been
-          ;; deleted or the library unlinked, do nothing.
-          changes))
-      changes)))
+           ;; If the component is not found, because the master component has been
+           ;; deleted or the library unlinked, do nothing.
+           changes))
+       changes))))
 
 (defn- find-main-container
   "Find the container that has the main shape.
@@ -1080,7 +1094,7 @@
   "Syncs `shape-inst` and its children from `shape-main`. `parent-change` is
   the geometry of the parent of `shape-inst` before and after the sync, or
   nil."
-  [changes container shape-inst component library file libraries shape-main root-inst root-main reset? initial-root? parent-change]
+  [changes container shape-inst component library file libraries shape-main root-inst root-main reset? initial-root? parent-change resolved-tokens]
   (shape-log :debug (:id shape-inst) container
              :msg "Sync shape direct recursive"
              :shape-inst (str (:name shape-inst) " " (pretty-uuid (:id shape-inst)))
@@ -1105,6 +1119,9 @@
           ;; Offset between where the sync leaves shape-inst and where the main puts it
           main-gap             (gpt/subtract (grc/rect->point (:selrect shape-after))
                                              (grc/rect->point (:selrect main-geometry)))
+
+          component-container  (find-main-container container shape-inst shape-main library file libraries component)
+
           changes
           (cond-> changes
             :always
@@ -1113,7 +1130,9 @@
                           root-inst
                           root-main
                           container
-                          omit-touched?)
+                          omit-touched?
+                          resolved-tokens
+                          (:objects component-container))
 
             (and (some? follow-modifiers) (not (ctm/empty? follow-modifiers)))
             (update-geometry-untouched [(:id shape-inst)]
@@ -1139,8 +1158,6 @@
 
             set-remote-synced?
             (change-remote-synced shape-inst container true))
-
-          component-container (find-main-container container shape-inst shape-main library file libraries component)
 
           children-inst       (vec (ctn/get-direct-children container shape-inst))
           children-main       (vec (ctn/get-direct-children component-container shape-main))
@@ -1194,7 +1211,8 @@
                                                        root-main
                                                        reset?
                                                        initial-root?
-                                                       [shape-inst shape-after]))
+                                                       [shape-inst shape-after]
+                                                       resolved-tokens))
 
           swapped (fn [changes child-inst child-main]
                     (shape-log :trace (:id child-inst) container
@@ -1261,83 +1279,86 @@
 (defn generate-sync-shape-inverse
   "Generate changes to update the component a shape is linked to, from
   the values in the shape and all its children."
-  [changes file libraries container shape-id]
-  (shape-log :debug shape-id container :msg "Sync shape inverse" :shape (str shape-id))
-  (let [shape-inst     (ctn/get-shape container shape-id)
-        library        (dm/get-in libraries [(:component-file shape-inst) :data])
-        component      (ctkl/get-component library (:component-id shape-inst))
+  ([changes file libraries container shape-id]
+   (generate-sync-shape-inverse changes file libraries container shape-id nil))
+  ([changes file libraries container shape-id resolved-tokens]
+   (shape-log :debug shape-id container :msg "Sync shape inverse" :shape (str shape-id))
+   (let [shape-inst     (ctn/get-shape container shape-id)
+         library        (dm/get-in libraries [(:component-file shape-inst) :data])
+         component      (ctkl/get-component library (:component-id shape-inst))
 
-        shape-main     (when component
-                         (ctf/find-remote-shape container libraries shape-inst))
+         shape-main     (when component
+                          (ctf/find-remote-shape container libraries shape-inst))
 
-        initial-root?  (:component-root shape-inst)
+         initial-root?  (:component-root shape-inst)
 
-        ;; The component name is normalized (path separators with one space at
-        ;; each side), so the name synced to the main instance root must be
-        ;; normalized too. Otherwise the root would not match the component's
-        ;; path+name and the file would fail :invalid-main-instance-name.
-        rename?        (and (some? component)
-                            (contains? (:touched shape-inst) :name-group))
-        original-name  (:name shape-inst)
-        clean-name     (when rename?
-                         (cpn/clean-path original-name))
-        shape-inst     (cond-> shape-inst
-                         (some? clean-name)
-                         (assoc :name clean-name))
+         ;; The component name is normalized (path separators with one space at
+         ;; each side), so the name synced to the main instance root must be
+         ;; normalized too. Otherwise the root would not match the component's
+         ;; path+name and the file would fail :invalid-main-instance-name.
+         rename?        (and (some? component)
+                             (contains? (:touched shape-inst) :name-group))
+         original-name  (:name shape-inst)
+         clean-name     (when rename?
+                          (cpn/clean-path original-name))
+         shape-inst     (cond-> shape-inst
+                          (some? clean-name)
+                          (assoc :name clean-name))
 
-        root-inst      shape-inst
-        root-main      (ctf/get-component-root library component)
+         root-inst      shape-inst
+         root-main      (ctf/get-component-root library component)
 
-        ;; When the synced shape is itself the component's main instance root,
-        ;; `find-remote-shape` returns nil and the recursive sync never reaches
-        ;; it, so it must be renamed explicitly to keep it matching the
-        ;; component's path+name.
-        main-root?     (and (some? component)
-                            (= (:id shape-inst) (:main-instance-id component)))
+         ;; When the synced shape is itself the component's main instance root,
+         ;; `find-remote-shape` returns nil and the recursive sync never reaches
+         ;; it, so it must be renamed explicitly to keep it matching the
+         ;; component's path+name.
+         main-root?     (and (some? component)
+                             (= (:id shape-inst) (:main-instance-id component)))
 
-        changes        (cond-> changes
-                         (some? clean-name)
-                         (generate-rename-component (:component-id shape-inst) clean-name library))
+         changes        (cond-> changes
+                          (some? clean-name)
+                          (generate-rename-component (:component-id shape-inst) clean-name library))
 
-        changes        (if component
-                         (generate-sync-shape-inverse-recursive changes
-                                                                container
-                                                                shape-inst
-                                                                component
-                                                                library
-                                                                file
-                                                                libraries
-                                                                shape-main
-                                                                root-inst
-                                                                root-main
-                                                                initial-root?)
-                         changes)
+         changes        (if component
+                          (generate-sync-shape-inverse-recursive changes
+                                                                 container
+                                                                 shape-inst
+                                                                 component
+                                                                 library
+                                                                 file
+                                                                 libraries
+                                                                 shape-main
+                                                                 root-inst
+                                                                 root-main
+                                                                 initial-root?
+                                                                 resolved-tokens)
+                          changes)
 
-        changes        (cond-> changes
-                         (and (some? clean-name)
-                              main-root?
-                              (not= clean-name original-name))
-                         (-> (update :redo-changes conj
-                                     (make-change container
-                                                  {:type :mod-obj
-                                                   :id (:id shape-inst)
-                                                   :local-change? true
-                                                   :operations [{:type :set
-                                                                 :attr :name
-                                                                 :val clean-name}]}))
-                             (update :undo-changes conj
-                                     (make-change container
-                                                  {:type :mod-obj
-                                                   :id (:id shape-inst)
-                                                   :local-change? true
-                                                   :operations [{:type :set
-                                                                 :attr :name
-                                                                 :val original-name}]}))))]
+         changes        (cond-> changes
+                          (and (some? clean-name)
+                               main-root?
+                               (not= clean-name original-name))
+                          (-> (update :redo-changes conj
+                                      (make-change container
+                                                   {:type :mod-obj
+                                                    :id (:id shape-inst)
+                                                    :local-change? true
+                                                    :operations [{:type :set
+                                                                  :attr :name
+                                                                  :val clean-name}]}))
+                              (update :undo-changes conj
+                                      (make-change container
+                                                   {:type :mod-obj
+                                                    :id (:id shape-inst)
+                                                    :local-change? true
+                                                    :operations [{:type :set
+                                                                  :attr :name
+                                                                  :val original-name}]}))))]
 
-    changes))
+     changes)))
 
 (defn- generate-sync-shape-inverse-recursive
-  [changes container shape-inst component library file libraries shape-main root-inst root-main initial-root?]
+  [changes container shape-inst component library file libraries shape-main root-inst root-main initial-root? resolved-tokens]
   (shape-log :trace (:id shape-inst) container
              :msg "Sync shape inverse recursive"
              :shape (str (:name shape-inst))
@@ -1359,7 +1380,9 @@
                                       root-main
                                       root-inst
                                       component-container
-                                      omit-touched?)
+                                      omit-touched?
+                                      resolved-tokens
+                                      (:objects container))
                         (change-touched shape-inst
                                         shape-main
                                         container
@@ -1422,7 +1445,8 @@
                                                         child-main
                                                         root-inst
                                                         root-main
-                                                        initial-root?))
+                                                        initial-root?
+                                                        resolved-tokens))
 
           swapped (fn [changes child-inst child-main]
                     (shape-log :trace (:id child-inst) container
@@ -2149,8 +2173,15 @@
   attributes that have changed in the origin shape to the dest shape.
 
   If omit-touched? is true, attributes whose group has been touched
-  in the destination shape will not be copied."
-  [changes dest-shape origin-shape dest-root origin-root container omit-touched?]
+  in the destination shape will not be copied.
+
+  `resolved-tokens` are the active tokens of the destination file resolved
+  and `origin-objects` the shapes of the container `origin-shape` belongs
+  to. When given, the attributes that `origin-shape` has a token applied to
+  take the value the token resolves to in the destination file, instead of
+  the value `origin-shape` holds in its own file."
+  [changes dest-shape origin-shape dest-root origin-root container omit-touched?
+   resolved-tokens origin-objects]
 
   (shape-log :info (:id dest-shape) container
              :msg (str "SYNC "
@@ -2164,7 +2195,14 @@
                        " "
                        (pretty-uuid (:id dest-shape))))
 
-  (let [;; To synchronize geometry attributes we need to make a prior
+  (let [;; The values of the tokens the origin shape applies are resolved
+        ;; with the active tokens of the destination file, so the copy gets
+        ;; the value it must show, not the one of the origin's own file.
+        origin-shape (cond-> origin-shape
+                       (some? resolved-tokens)
+                       (cltp/resolve-shape-tokens origin-objects resolved-tokens))
+
+        ;; To synchronize geometry attributes we need to make a prior
         ;; operation, because coordinates are absolute, but we need to
         ;; sync only the position relative to the origin of the component.
         ;; We solve this by moving the origin shape so it is aligned with
@@ -3186,21 +3224,23 @@
 
 (defn generate-sync-file-changes
   ([changes undo-group asset-type file-id asset-id library-id libraries current-file-id]
-   (generate-sync-file-changes changes undo-group asset-type file-id asset-id library-id libraries current-file-id false))
+   (generate-sync-file-changes changes undo-group asset-type file-id asset-id library-id libraries current-file-id false nil))
   ([changes undo-group asset-type file-id asset-id library-id libraries current-file-id early-return?]
+   (generate-sync-file-changes changes undo-group asset-type file-id asset-id library-id libraries current-file-id early-return? nil))
+  ([changes undo-group asset-type file-id asset-id library-id libraries current-file-id early-return? resolved-tokens]
    (let [sync-components?   (or (nil? asset-type) (= asset-type :components))
          sync-colors?       (or (nil? asset-type) (= asset-type :colors))
          sync-typographies? (or (nil? asset-type) (= asset-type :typographies))
          done?              (fn [c] (and early-return? (seq (:redo-changes c))))]
      (-> (pcb/set-undo-group changes undo-group)
          ;; library-changes
-         (maybe-sync sync-components? done? #(generate-sync-library % file-id :components asset-id library-id libraries current-file-id early-return?))
-         (maybe-sync sync-colors? done? #(generate-sync-library % file-id :colors asset-id library-id libraries current-file-id early-return?))
-         (maybe-sync sync-typographies? done? #(generate-sync-library % file-id :typographies asset-id library-id libraries current-file-id early-return?))
+         (maybe-sync sync-components? done? #(generate-sync-library % file-id :components asset-id library-id libraries current-file-id early-return? resolved-tokens))
+         (maybe-sync sync-colors? done? #(generate-sync-library % file-id :colors asset-id library-id libraries current-file-id early-return? resolved-tokens))
+         (maybe-sync sync-typographies? done? #(generate-sync-library % file-id :typographies asset-id library-id libraries current-file-id early-return? resolved-tokens))
          ;; file-changes
-         (maybe-sync sync-components? done? #(generate-sync-file % file-id :components asset-id library-id libraries current-file-id early-return?))
-         (maybe-sync sync-colors? done? #(generate-sync-file % file-id :colors asset-id library-id libraries current-file-id early-return?))
-         (maybe-sync sync-typographies? done? #(generate-sync-file % file-id :typographies asset-id library-id libraries current-file-id early-return?))))))
+         (maybe-sync sync-components? done? #(generate-sync-file % file-id :components asset-id library-id libraries current-file-id early-return? resolved-tokens))
+         (maybe-sync sync-colors? done? #(generate-sync-file % file-id :colors asset-id library-id libraries current-file-id early-return? resolved-tokens))
+         (maybe-sync sync-typographies? done? #(generate-sync-file % file-id :typographies asset-id library-id libraries current-file-id early-return? resolved-tokens))))))
 
 
 (def ^:private max-main-propagation-depth
@@ -3263,36 +3303,40 @@
             (recur changes data ids (inc depth))))))))
 
 (defn generate-sync-head
-  [changes file-full libraries container id reset?]
-  (let [shape-inst (ctn/get-shape container id)
-        objects    (:objects container)
-        parent     (get objects (:parent-id shape-inst))
-        head       (ctn/get-component-shape objects parent)
-        changes
-        (-> changes
-            (pcb/with-container container)
-            (pcb/with-objects (:objects container))
-            (generate-sync-shape-direct file-full libraries container (:id head) reset?))]
-    changes))
+  ([changes file-full libraries container id reset?]
+   (generate-sync-head changes file-full libraries container id reset? nil))
+  ([changes file-full libraries container id reset? resolved-tokens]
+   (let [shape-inst (ctn/get-shape container id)
+         objects    (:objects container)
+         parent     (get objects (:parent-id shape-inst))
+         head       (ctn/get-component-shape objects parent)
+         changes
+         (-> changes
+             (pcb/with-container container)
+             (pcb/with-objects (:objects container))
+             (generate-sync-shape-direct file-full libraries container (:id head) reset? resolved-tokens))]
+     changes)))
 
 (defn generate-reset-component
-  [changes file-full libraries container id]
-  (let [objects    (:objects container)
-        swap-slot  (-> (ctn/get-shape container id)
-                       (ctk/get-swap-slot))
-        changes
-        (-> changes
-            (pcb/with-container container)
-            (pcb/with-objects objects)
-            (generate-sync-shape-direct file-full libraries container id true))]
+  ([changes file-full libraries container id]
+   (generate-reset-component changes file-full libraries container id nil))
+  ([changes file-full libraries container id resolved-tokens]
+   (let [objects    (:objects container)
+         swap-slot  (-> (ctn/get-shape container id)
+                        (ctk/get-swap-slot))
+         changes
+         (-> changes
+             (pcb/with-container container)
+             (pcb/with-objects objects)
+             (generate-sync-shape-direct file-full libraries container id true resolved-tokens))]
 
-    ;; If the shape has been swapped, the reset also have to undo the swap. As the
-    ;; shape has been reset and it's not touched now, by the sync above, if we
-    ;; do another reset of the parent, the shape will be reset as it is in the
-    ;; near main component.
-    (cond-> changes
-      (some? swap-slot)
-      (generate-sync-head file-full libraries container id true))))
+     ;; If the shape has been swapped, the reset also have to undo the swap. As the
+     ;; shape has been reset and it's not touched now, by the sync above, if we
+     ;; do another reset of the parent, the shape will be reset as it is in the
+     ;; near main component.
+     (cond-> changes
+       (some? swap-slot)
+       (generate-sync-head file-full libraries container id true resolved-tokens)))))
 
 (defn generate-duplicate-flows
   [changes shapes page ids-map]

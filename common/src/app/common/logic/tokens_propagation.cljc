@@ -701,6 +701,31 @@
                              (some #(some geometry-attrs (keys %)) (vals updates))))
               (vary-meta assoc ::geometry {:updates updates :layout-ids layout-ids})))))))
 
+(defn resolve-shape-tokens
+  "`shape` with the values of the tokens applied to it, resolved in
+  `resolved-tokens`, set (see `generate-token-propagation`), so a component
+  sync can copy them instead of the values the shape holds in its own file.
+
+  `objects` are the shapes of the container `shape` belongs to, needed by
+  the geometry tokens. Returns `shape` unchanged when it applies no token
+  or when `resolved-tokens` is nil."
+  [shape objects resolved-tokens]
+  (if (or (nil? resolved-tokens)
+          (empty? (:applied-tokens shape)))
+    shape
+    (let [id      (:id shape)
+          objects (if (contains? objects id) objects (assoc objects id shape))
+          targets {id (set (keys (:applied-tokens shape)))}
+          changes (-> (pcb/empty-changes)
+                      (pcb/with-page-id uuid/zero)
+                      (pcb/with-objects objects)
+                      ;; The values are recorded only when the shape keeps
+                      ;; them, so an unassigned shape stays unassigned and
+                      ;; the token sync copies no values it did not have.
+                      (generate-token-propagation objects resolved-tokens targets
+                                                  {:record-values? (cttv/assigned? shape)}))]
+      (get (pcb/lookup-objects changes) id))))
+
 (defn target-weight
   "Relative cost of setting the token attributes `attrs` of `shape`: the
   texts measured again and the geometry cost more than the other values."

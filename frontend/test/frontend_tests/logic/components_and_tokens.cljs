@@ -30,6 +30,7 @@
    [app.main.data.workspace.transforms :as dwtr]
    [beicon.v2.core :as rx]
    [cljs.test :as t :include-macros true]
+   [frontend-tests.helpers.async :as async]
    [frontend-tests.helpers.mock :as mock]
    [frontend-tests.helpers.pages :as thp]
    [frontend-tests.helpers.state :as ths]
@@ -155,73 +156,81 @@
            (t/is (= (get c-frame1' :r3) 25))
            (t/is (= (get c-frame1' :r4) 25))))))))
 
-(t/deftest change-token-in-main
-  (t/async
-    done
-    (let [;; ==== Setup
-          file     (setup-file-with-copy)
-          store    (ths/setup-store file)
+(t/deftest ^:async change-token-in-main
+  (let [;; ==== Setup
+        file  (setup-file-with-copy)
+        store (ths/setup-store file)]
 
-          ;; ==== Action
-          events [(dwta/apply-token {:shape-ids [(cthi/id :frame1)]
-                                     :attributes #{:r1 :r2 :r3 :r4}
-                                     :token (toht/get-token file "test-token-2")})]
+    ;; ==== Action
+    (await (tohs/run-store*
+            store
+            [(dwta/apply-token {:shape-ids [(cthi/id :frame1)]
+                                :attributes #{:r1 :r2 :r3 :r4}
+                                :token (toht/get-token file "test-token-2")})]))
 
-          step2 (fn [_]
-                  (let [events2 [(dwl/sync-file (:id file) (:id file))]]
-                    (ths/run-store
-                     store done events2
-                     (fn [new-state]
-                       (let [;; ==== Get
-                             file'          (ths/get-file-from-state new-state)
-                             c-frame1'      (cths/get-shape file' :c-frame1)
-                             tokens-frame1' (:applied-tokens c-frame1')]
+    (await (async/wait-for-store
+            store
+            #(= 50 (:r1 (cths/get-shape (ths/get-file-from-state @store) :frame1)))
+            "the main takes the value of the new token"))
 
-                         ;; ==== Check
-                         (t/is (= (count tokens-frame1') 4))
-                         (t/is (= (get tokens-frame1' :r1) "test-token-2"))
-                         (t/is (= (get tokens-frame1' :r2) "test-token-2"))
-                         (t/is (= (get tokens-frame1' :r3) "test-token-2"))
-                         (t/is (= (get tokens-frame1' :r4) "test-token-2"))
-                         (t/is (= (get c-frame1' :r1) 50))
-                         (t/is (= (get c-frame1' :r2) 50))
-                         (t/is (= (get c-frame1' :r3) 50))
-                         (t/is (= (get c-frame1' :r4) 50)))))))]
+    (ptk/emit! store (dwl/sync-file (:id file) (:id file)))
+    (await (async/wait-for-store
+            store
+            #(= 50 (:r1 (cths/get-shape (ths/get-file-from-state @store) :c-frame1)))
+            "the copy takes the value of the new token"))
 
-      (tohs/run-store-async
-       store (constantly nil) events step2))))
+    (let [;; ==== Get
+          file'          (ths/get-file-from-state @store)
+          c-frame1'      (cths/get-shape file' :c-frame1)
+          tokens-frame1' (:applied-tokens c-frame1')]
 
-(t/deftest remove-token-in-main
-  (t/async
-    done
-    (let [;; ==== Setup
-          file     (setup-file-with-copy)
-          store    (ths/setup-store file)
+      ;; ==== Check
+      (t/is (= (count tokens-frame1') 4))
+      (t/is (= (get tokens-frame1' :r1) "test-token-2"))
+      (t/is (= (get tokens-frame1' :r2) "test-token-2"))
+      (t/is (= (get tokens-frame1' :r3) "test-token-2"))
+      (t/is (= (get tokens-frame1' :r4) "test-token-2"))
+      (t/is (= (get c-frame1' :r1) 50))
+      (t/is (= (get c-frame1' :r2) 50))
+      (t/is (= (get c-frame1' :r3) 50))
+      (t/is (= (get c-frame1' :r4) 50)))
+    (rx/dispose! store)))
 
-          ;; ==== Action
-          events [(dwta/unapply-token {:shape-ids [(cthi/id :frame1)]
-                                       :attributes #{:r1 :r2 :r3 :r4}
-                                       :token-name "test-token-1"})]
+(t/deftest ^:async remove-token-in-main
+  (let [;; ==== Setup
+        file  (setup-file-with-copy)
+        store (ths/setup-store file)]
 
-          step2 (fn [_]
-                  (let [events2 [(dwl/sync-file (:id file) (:id file))]]
-                    (ths/run-store
-                     store done events2
-                     (fn [new-state]
-                       (let [;; ==== Get
-                             file'          (ths/get-file-from-state new-state)
-                             c-frame1'      (cths/get-shape file' :c-frame1)
-                             tokens-frame1' (:applied-tokens c-frame1')]
+    ;; ==== Action
+    (await (tohs/run-store*
+            store
+            [(dwta/unapply-token {:shape-ids [(cthi/id :frame1)]
+                                  :attributes #{:r1 :r2 :r3 :r4}
+                                  :token-name "test-token-1"})]))
 
-                         ;; ==== Check
-                         (t/is (= (count tokens-frame1') 0))
-                         (t/is (= (get c-frame1' :r1) 25))
-                         (t/is (= (get c-frame1' :r2) 25))
-                         (t/is (= (get c-frame1' :r3) 25))
-                         (t/is (= (get c-frame1' :r4) 25)))))))]
+    (await (async/wait-for-store
+            store
+            #(empty? (:applied-tokens (cths/get-shape (ths/get-file-from-state @store) :frame1)))
+            "the main loses the token"))
 
-      (tohs/run-store-async
-       store step2 events identity))))
+    (ptk/emit! store (dwl/sync-file (:id file) (:id file)))
+    (await (async/wait-for-store
+            store
+            #(empty? (:applied-tokens (cths/get-shape (ths/get-file-from-state @store) :c-frame1)))
+            "the copy loses the token"))
+
+    (let [;; ==== Get
+          file'          (ths/get-file-from-state @store)
+          c-frame1'      (cths/get-shape file' :c-frame1)
+          tokens-frame1' (:applied-tokens c-frame1')]
+
+      ;; ==== Check
+      (t/is (= (count tokens-frame1') 0))
+      (t/is (= (get c-frame1' :r1) 25))
+      (t/is (= (get c-frame1' :r2) 25))
+      (t/is (= (get c-frame1' :r3) 25))
+      (t/is (= (get c-frame1' :r4) 25)))
+    (rx/dispose! store)))
 
 (t/deftest modify-token
   (t/async

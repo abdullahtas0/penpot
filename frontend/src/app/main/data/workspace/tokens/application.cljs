@@ -48,18 +48,25 @@
 ;; Resolution -----------------------------------------------------------------------------------------------------------
 
 (defn base-font-size
-  "Pixels of one rem in the file of `state`."
-  [state]
-  (d/parse-double (ctf/get-base-font-size (dsh/lookup-file-data state)) 16))
+  "Pixels of one rem in the file of `state`, the current one by default."
+  ([state]
+   (base-font-size state (:current-file-id state)))
+  ([state file-id]
+   (d/parse-double (ctf/get-base-font-size (dsh/lookup-file-data state file-id)) 16)))
 
 (defn active-tokens
-  "The active token sets of `state`, `[[set-id tokens] ..]` (see
-  `cfo/get-active-token-sets`)."
-  [state]
-  (let [tokens-lib    (dsh/lookup-tokens-lib state)
-        tokens-status (dsh/lookup-tokens-status state)]
-    (when (and tokens-lib tokens-status)
-      (cfo/get-active-token-sets tokens-status tokens-lib))))
+  "The active token sets of the file `file-id` of `state`, the current file
+  by default, `[[set-id tokens] ..]` (see `cfo/get-active-token-sets`)."
+  ([state]
+   (active-tokens state (:current-file-id state)))
+  ([state file-id]
+   (let [file-data     (dsh/lookup-file-data state file-id)
+         source-id     (cfo/get-effective-tokens-source file-data)
+         source-data   (dsh/lookup-file-data state source-id)
+         tokens-lib    (cfo/get-tokens-lib source-data)
+         tokens-status (cfo/get-tokens-status file-data)]
+     (when (and tokens-lib tokens-status)
+       (cfo/get-active-token-sets tokens-status tokens-lib)))))
 
 (defn resolve-sets
   "Observable of the tokens of `sets`, `[[set-id tokens] ..]` with later
