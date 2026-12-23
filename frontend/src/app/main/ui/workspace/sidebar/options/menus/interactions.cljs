@@ -9,6 +9,7 @@
   (:require
    [app.common.data :as d]
    [app.common.files.helpers :as cfh]
+   [app.common.math :as mth]
    [app.common.types.page :as ctp]
    [app.common.types.shape-tree :as ctt]
    [app.common.types.shape.interactions :as ctsi]
@@ -40,7 +41,8 @@
    ;; :mouse-press (tr "workspace.options.interaction-while-pressing")
    :mouse-enter (tr "workspace.options.interaction-mouse-enter")
    :mouse-leave (tr "workspace.options.interaction-mouse-leave")
-   :after-delay (tr "workspace.options.interaction-after-delay")})
+   :after-delay (tr "workspace.options.interaction-after-delay")
+   :while-scrolling (tr "workspace.options.interaction-while-scrolling")})
 
 (defn- event-type-name
   [interaction]
@@ -59,6 +61,8 @@
                         (get destination :name (tr "workspace.options.interaction-self")))
     :prev-screen    (tr "workspace.options.interaction-prev-screen")
     :open-url       (tr "workspace.options.interaction-open-url")
+    :animate-to     (tr "workspace.options.interaction-animate-to-dest"
+                        (get destination :name (tr "workspace.options.interaction-none")))
     "--"))
 
 (defn- get-frames-options
@@ -217,6 +221,27 @@
          (fn [value]
            (update-interaction index #(ctsi/set-delay % value))))
 
+        change-scroll-start
+        (mf/use-fn
+         (mf/deps index update-interaction)
+         (fn [event]
+           (let [value (keyword event)]
+             (update-interaction index #(ctsi/set-scroll-start % value)))))
+
+        change-scroll-distance
+        (mf/use-fn
+         (mf/deps index update-interaction)
+         (fn [value]
+           (let [value (mth/round value)]
+             (update-interaction index #(ctsi/set-scroll-distance % value)))))
+
+        change-scroll-pin
+        (mf/use-fn
+         (mf/deps index update-interaction)
+         (fn [event]
+           (let [value (-> event dom/get-target dom/checked?)]
+             (update-interaction index #(ctsi/set-scroll-pin % value)))))
+
         change-destination
         (mf/use-fn
          (mf/deps index update-interaction)
@@ -337,14 +362,23 @@
                                   {:value :mouse-enter :label (tr "workspace.options.interaction-mouse-enter")}
                                   {:value :mouse-leave :label (tr "workspace.options.interaction-mouse-leave")}]
                                  (cond-> (cfh/frame-shape? shape)
-                                   (conj {:value :after-delay :label (tr "workspace.options.interaction-after-delay")})))
+                                   (conj {:value :after-delay :label (tr "workspace.options.interaction-after-delay")}
+                                         {:value :while-scrolling :label (tr "workspace.options.interaction-while-scrolling")})))
 
-        action-type-options [{:value :navigate       :label (tr "workspace.options.interaction-navigate-to")}
-                             {:value :open-overlay   :label (tr "workspace.options.interaction-open-overlay")}
-                             {:value :toggle-overlay :label (tr "workspace.options.interaction-toggle-overlay")}
-                             {:value :close-overlay  :label (tr "workspace.options.interaction-close-overlay")}
-                             {:value :prev-screen    :label (tr "workspace.options.interaction-prev-screen")}
-                             {:value :open-url       :label (tr "workspace.options.interaction-open-url")}]
+        has-scroll-options?  (ctsi/has-scroll-options? interaction)
+
+        scroll-start-options [{:value :top   :label (tr "workspace.options.interaction-scroll-start-top")}
+                              {:value :enter :label (tr "workspace.options.interaction-scroll-start-enter")}]
+
+        action-type-options
+        (if has-scroll-options?
+          [{:value :animate-to     :label (tr "workspace.options.interaction-animate-to")}]
+          [{:value :navigate       :label (tr "workspace.options.interaction-navigate-to")}
+           {:value :open-overlay   :label (tr "workspace.options.interaction-open-overlay")}
+           {:value :toggle-overlay :label (tr "workspace.options.interaction-toggle-overlay")}
+           {:value :close-overlay  :label (tr "workspace.options.interaction-close-overlay")}
+           {:value :prev-screen    :label (tr "workspace.options.interaction-prev-screen")}
+           {:value :open-url       :label (tr "workspace.options.interaction-open-url")}])
 
         frames-opts         (get-frames-options frames shape)
 
@@ -452,6 +486,50 @@
                         :on-change change-destination
                         :searchable? true
                         :search-placeholder (tr "workspace.options.interaction-destination")}]]])
+
+        ;; Scroll options
+        (when has-scroll-options?
+          [:*
+           [:div {:class (stl/css :interaction-row)}
+            [:div {:class (stl/css :interaction-row-label)}
+             [:div {:class (stl/css :interaction-row-name)}
+              (tr "workspace.options.interaction-scroll-start")]]
+            [:div {:class (stl/css :interaction-row-select)}
+             [:& select {:default-value (:scroll-start interaction)
+                         :options scroll-start-options
+                         :on-change change-scroll-start}]]]
+
+           [:div {:class (stl/css :interaction-row)}
+            [:div {:class (stl/css :interaction-row-label)}
+             [:div {:class (stl/css :interaction-row-name)}
+              (tr "workspace.options.interaction-scroll-distance")]]
+            [:div {:class (stl/css :interaction-row-input)}
+             [:> numeric-input* {:icon i/character-h
+                                 :property (tr "workspace.options.interaction-scroll-distance")
+                                 :min 1
+                                 :max 100000
+                                 :on-change change-scroll-distance
+                                 :value (:scroll-distance interaction)}]]]
+
+           ;; A board that is still entering the window cannot stay still in it
+           (when (= :top (:scroll-start interaction))
+             [:div {:class (stl/css :interaction-row)}
+              [:div {:class (stl/css :interaction-row-checkbox)}
+               [:> checkbox* {:id (str "scroll-pin-" index)
+                              :label (tr "workspace.options.interaction-scroll-pin")
+                              :checked (:scroll-pin interaction)
+                              :on-change change-scroll-pin}]]])
+
+           [:div {:class (stl/css :interaction-row)}
+            [:div {:class (stl/css :interaction-row-label)}
+             [:div {:class (stl/css :interaction-row-name)}
+              (tr "workspace.options.interaction-easing")]]
+            [:div {:class (stl/css :interaction-row-select)}
+             [:& select {:class (stl/css :easing-select)
+                         :dropdown-class (stl/css :dropdown-upwards)
+                         :default-value (-> interaction :animation :easing)
+                         :options easing-options
+                         :on-change change-easing}]]]])
 
         ;; Preserve scroll
         (when (ctsi/has-preserve-scroll interaction)
