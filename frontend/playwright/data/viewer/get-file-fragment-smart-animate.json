@@ -554,7 +554,20 @@
           ],
           "~:flip-x": null,
           "~:height": 100,
-          "~:flip-y": null
+          "~:flip-y": null,
+          "~:interactions": [
+            {
+              "~:event-type": "~:click",
+              "~:action-type": "~:navigate",
+              "~:destination": "~uce000000-0001-0000-0000-000000000001",
+              "~:preserve-scroll": false,
+              "~:animation": {
+                "~:animation-type": "~:smart-animate",
+                "~:duration": 1000,
+                "~:easing": "~:linear"
+              }
+            }
+          ]
         }
       },
       "~uce000000-0002-0000-0000-000000000003": {

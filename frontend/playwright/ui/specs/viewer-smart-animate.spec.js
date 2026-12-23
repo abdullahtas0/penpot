@@ -121,3 +121,47 @@ test("Smart animate leaves the board as it was drawn", async ({ page }) => {
     .poll(() => viewer.page.evaluate(() => document.getAnimations().length))
     .toBe(0);
 });
+
+test("Going back in the middle continues from the same point", async ({
+  page,
+}) => {
+  const viewer = await openStart(page);
+  const from = await place(viewer, start.card);
+  await layer(viewer, start.card).click();
+  await holdAnimations(viewer, 800);
+
+  // All in the page, so the time between the frames is the real one
+  const frames = await page.evaluate(
+    async ([startCard, endCard]) => {
+      const find = (id) =>
+        document.querySelector(
+          `svg.main_ui_viewer_interactions__not-fixed [id='shape-${id}']`,
+        );
+      const left = (node) =>
+        node.querySelector(".fills").getBoundingClientRect().x;
+      const section = document.querySelector("#viewer-section");
+      const origin = section.getBoundingClientRect().x;
+
+      find(endCard).dispatchEvent(
+        new PointerEvent("pointerdown", { bubbles: true }),
+      );
+      const result = [];
+      for (let i = 0; i < 300; i++) {
+        await new Promise(requestAnimationFrame);
+        const node = find(endCard) ?? find(startCard);
+        result.push(left(node) - origin);
+        if (!find(endCard)) break;
+      }
+      return result;
+    },
+    [start.card, end.card],
+  );
+
+  // It goes back from 80% of the way, without jumping to any of the ends
+  expect(frames[0]).toBeGreaterThan(from.x + 150);
+  expect(frames[0]).toBeLessThan(from.x + 195);
+  frames.slice(1).forEach((x, i) => {
+    expect(x).toBeLessThan(frames[i] + 1);
+  });
+  expect(frames.at(-1)).toBeCloseTo(from.x, 0);
+});

@@ -207,11 +207,32 @@
     {:animations animations
      :cancel (fn [] (run! #(.cancel ^js %) animations))}))
 
+(defn- get-progress
+  "How much of the way is done, from 0 to 1, or nil if it's not playing. It's
+  not the time: the easing is applied."
+  [animation]
+  (.-progress ^js (.getComputedTiming ^js (.-effect ^js animation))))
+
+(defn- find-time
+  "The time when the animation has the given progress. All the easings grow, so
+  it can be found by halves."
+  [animation duration progress]
+  (loop [start 0 end duration times 20]
+    (let [middle (/ (+ start end) 2)]
+      (if (zero? times)
+        middle
+        (do
+          (set! (.-currentTime ^js animation) middle)
+          (if (< (get-progress animation) progress)
+            (recur middle end (dec times))
+            (recur start middle (dec times))))))))
+
 (defn animate-boards
-  "Play the transition and call `on-finish` when it ends. Returns a function
-  that stops it and leaves the viewports as they were."
+  "Play the transition and call `on-finish` when it ends. It can start with a
+  part already done, the `progress`. Returns a function that stops it, leaves
+  the viewports as they were and returns the progress it had, if any."
   [{:keys [animation orig-viewport dest-viewport orig-frame dest-frame
-           orig-size dest-size wrapper-size visible-height]
+           orig-size dest-size wrapper-size visible-height progress]
     :as params}
    on-finish]
   (let [;; A page longer than the window is seen from its top
@@ -228,14 +249,23 @@
                      (make-transition (assoc params :offset offset)))
 
         ;; An animation without effect marks the end, also when no layer moves
-        clock      (animate-node dest-viewport #js [] #js {:duration (:duration animation)})]
+        duration   (:duration animation)
+        clock      (animate-node dest-viewport #js [] #js {:duration duration
+                                                           :easing (name (:easing animation))})]
+
+    (when (some? progress)
+      (let [time (find-time clock duration progress)]
+        (doseq [animation (cons clock (:animations transition))]
+          (set! (.-currentTime ^js animation) time))))
 
     (set! (.-onfinish ^js clock) on-finish)
 
     (fn []
-      (.cancel ^js clock)
-      (when (some? transition)
-        ((:cancel transition)))
-      (doseq [viewport viewports]
-        (restore-clip viewport)
-        (dom/set-style! viewport "align-self" "")))))
+      (let [progress (get-progress clock)]
+        (.cancel ^js clock)
+        (when (some? transition)
+          ((:cancel transition)))
+        (doseq [viewport viewports]
+          (restore-clip viewport)
+          (dom/set-style! viewport "align-self" ""))
+        progress))))

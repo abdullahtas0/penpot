@@ -345,6 +345,24 @@
         fullscreen? (mf/deref header/fullscreen-ref)
         overlays    (mf/deref current-overlays-ref)
 
+        ;; The transition that is playing and how far the last one went before
+        ;; another navigation interrupted it
+        playing-ref     (mf/use-ref nil)
+        interrupted-ref (mf/use-ref nil)
+
+        ;; The animation of a navigation arrives before its board. If it interrupts
+        ;; a smart animate, that one goes on until everything is ready.
+        current-animations
+        (let [nav-animation (d/seek :orig-frame-id (vals current-animations))
+              playing       (mf/ref-val playing-ref)]
+          (if (and (some? nav-animation)
+                   (some? playing)
+                   (= (:id frame)
+                      (:dest-frame-id playing)
+                      (:orig-frame-id nav-animation)))
+            (:animations playing)
+            current-animations))
+
         orig-frame
         (mf/with-memo [current-animations]
           ;; We assume there can only be one animation with origin (this is used only in
@@ -367,6 +385,29 @@
         wrapper-size
         (mf/with-memo [size orig-size zoom]
           (calculate-wrapper size orig-size zoom))
+
+        play-smart-animate
+        (fn [{:keys [orig-frame dest-frame] :as params} on-finish]
+          (let [interrupted (mf/ref-val interrupted-ref)
+                ;; Going back to where it came from continues from the same point
+                progress    (when (and (= (:id orig-frame) (:dest-frame-id interrupted))
+                                       (= (:id dest-frame) (:orig-frame-id interrupted)))
+                              (- 1 (:progress interrupted)))
+                stop        (smart-animate/animate-boards (assoc params :progress progress) on-finish)
+                playing     {:orig-frame-id (:id orig-frame)
+                             :dest-frame-id (:id dest-frame)
+                             :animations current-animations}]
+
+            (mf/set-ref-val! interrupted-ref nil)
+            (when (not= (:id orig-frame) (:id dest-frame))
+              (mf/set-ref-val! playing-ref playing))
+
+            (fn []
+              (let [progress (stop)]
+                (mf/set-ref-val! playing-ref nil)
+                (mf/set-ref-val! interrupted-ref
+                                 (when (some? progress)
+                                   (assoc playing :progress progress)))))))
 
         click-on-screen
         (mf/use-fn
@@ -511,7 +552,7 @@
                  current-viewport (mf/ref-val current-viewport-ref)
                  animation        (:animation nav-animation)]
              (if (= :smart-animate (:animation-type animation))
-               (smart-animate/animate-boards
+               (play-smart-animate
                 {:animation animation
                  :objects (:objects page)
                  :orig-frame orig-frame
