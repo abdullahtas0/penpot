@@ -126,6 +126,11 @@
      :typography  (typography->value s line-height-ratio)
      :font-family {:value (font-family->vector (symbol->value s))}
      :font-weight {:value (words->string (symbol->value s))}
+     :duration    {:value (if (and (sym/number-with-unit? s) (not (contains? #{"ms" "s"} (:unit s))))
+                            (str (sym/value s) (:unit s))
+                            (cond-> (symbol->value s)
+                              (and (sym/number-with-unit? s) (= "s" (:unit s)))
+                              (* 1000)))}
      {:value (symbol->value s)})))
 
 (defn- convert-token-value
@@ -156,6 +161,14 @@
       :text-decoration
       (when-not (and (string? value) (cto/valid-text-decoration value))
         (wte/error-with-value :error.style-dictionary/invalid-token-value-text-decoration value))
+
+      :duration
+      (when-not (and (number? value) (<= 0 value))
+        (wte/error-with-value :error.style-dictionary/invalid-token-value value))
+
+      :cubic-bezier
+      (when-not (cto/valid-cubic-bezier? value)
+        (wte/error-with-value :error.style-dictionary/invalid-token-value (if (sequential? value) (str/join ", " value) value)))
 
       :font-weight
       (when-not (cto/valid-font-weight-variant (str value))

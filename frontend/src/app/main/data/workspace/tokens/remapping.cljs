@@ -12,6 +12,7 @@
    [app.common.logging :as log]
    [app.common.types.container :refer [shapes-seq]]
    [app.common.types.file :refer [object-containers-seq]]
+   [app.common.types.shape.motion :as ctsm]
    [app.common.types.token :as cto]
    [app.common.types.tokens-lib :as ctob]
    [app.main.data.changes :as dch]
@@ -29,8 +30,9 @@
 (defn scan-shape-applied-tokens
   "Scan a shape for applied token references to a specific token name"
   [shape token-name container]
-  (when-let [applied-tokens (:applied-tokens shape)]
-    (for [[attribute applied-token-name] applied-tokens
+  (let [entries (concat (:applied-tokens shape)
+                        (map #(vector :motions %) (ctsm/token-names (:motions shape))))]
+    (for [[attribute applied-token-name] entries
           :when (= applied-token-name token-name)]
       {:type :applied-token
        :shape-id (:id shape)
@@ -120,24 +122,26 @@
                  ;; attributes (e.g. a stroke-width token on a single side).
                  attributes-by-shape (update-vals (group-by :shape-id refs)
                                                   #(into #{} (map :attribute) %))
-                 ;; Find the correct token to apply (new or alias)
-                 token               (or (some #(when (= (:name (:token %)) new-token-name) %) tokens-with-sets)
-                                         (some #(when (= (:name (:token %)) old-token-name) %) tokens-with-sets))]
-             (if token
-               ;; Create a new independent changes so we can call `with-file-data` after `with-container`
-               ;; otherwise it causes probelms looking up for objects
-               (let [container-changes
-                     (-> (pcb/empty-changes)
-                         (pcb/with-container container)
-                         (pcb/with-file-data file-data)
-                         (pcb/update-shapes (keys attributes-by-shape)
-                                            (fn [shape]
-                                              (let [attributes (get attributes-by-shape (:id shape))]
-                                                (update shape :applied-tokens
-                                                        #(merge % (cft/attributes-map attributes (:token token))))))
-                                            {:ignore-touched true}))]
-                 (pcb/concat-changes changes container-changes))
-               changes)))
+                 ;; The shapes take the new name, maybe not committed yet, and keep their values
+                 ;; Create a new independent changes so we can call `with-file-data` after `with-container`
+                 ;; otherwise it causes probelms looking up for objects
+                 container-changes
+                 (-> (pcb/empty-changes)
+                     (pcb/with-container container)
+                     (pcb/with-file-data file-data)
+                     (pcb/update-shapes (keys attributes-by-shape)
+                                        (fn [shape]
+                                          (let [attributes (get attributes-by-shape (:id shape))
+                                                applied    (disj attributes :motions)]
+                                            (cond-> shape
+                                              (seq applied)
+                                              (update :applied-tokens
+                                                      #(merge % (cft/attributes-map applied {:name new-token-name})))
+
+                                              (contains? attributes :motions)
+                                              (update :motions ctsm/rename-tokens {old-token-name new-token-name}))))
+                                        {:ignore-touched true}))]
+             (pcb/concat-changes changes container-changes)))
          (-> (pcb/empty-changes)
              (pcb/with-library-data file-data))
          refs-by-container)

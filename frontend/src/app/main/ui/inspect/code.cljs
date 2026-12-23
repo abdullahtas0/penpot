@@ -12,6 +12,7 @@
    [app.common.files.helpers :as cfh]
    [app.common.geom.shapes :as gsh]
    [app.common.types.shape-tree :as ctst]
+   [app.common.uuid :as uuid]
    [app.config :as cfg]
    [app.main.data.event :as ev]
    [app.main.features :as features]
@@ -54,11 +55,18 @@
   </body>
 </html>")
 
+(def script-template
+  "%s
+  <script>
+  %s
+  </script>")
+
 ;; FIXME: this code need to be refactored
 (defn get-viewer-objects
   ([]
    (let [route      (deref refs/route)
-         page-id    (:page-id (:query-params route))]
+         page-id    (let [id (-> route :query-params :page-id)]
+                      (if (uuid? id) id (uuid/parse* id)))]
      (get-viewer-objects page-id)))
   ([page-id]
    (l/derived
@@ -92,12 +100,16 @@
    value map))
 
 (defn gen-all-code
-  [style-code markup-code images-data fonts-data]
+  [style-code markup-code script-code images-data fonts-data]
   (let [markup-code (cond-> markup-code
                       embed-images? (replace-map images-data))
 
         style-code (cond-> style-code
-                     embed-images? (replace-map (merge images-data fonts-data)))]
+                     embed-images? (replace-map (merge images-data fonts-data)))
+
+        markup-code (cond-> markup-code
+                      (some? script-code)
+                      (as-> $ (str/format script-template $ script-code)))]
     (str/format page-template style-code markup-code)))
 
 (mf/defc code*
@@ -117,6 +129,7 @@
         collapsed*        (mf/use-state #{})
         collapsed-css?    (contains? @collapsed* :css)
         collapsed-markup? (contains? @collapsed* :markup)
+        collapsed-script? (contains? @collapsed* :script)
 
         ;; With render-wasm active, never use classic SVG codegen for SVG markup.
         wasm-svg-markup? (features/use-feature "render-wasm/v1")
@@ -162,6 +175,11 @@
              (svg.wasm/get-formatted-svg-markup (mapv :id shapes))
              (cg/generate-formatted-markup-code objects markup-type shapes))))
 
+        ;; Only the motions that the css can't play need it
+        script-code
+        (mf/with-memo [objects all-children]
+          (cg/generate-script-code objects all-children))
+
         on-markup-copied
         (mf/use-fn
          (mf/deps markup-type from)
@@ -186,6 +204,15 @@
                          ::ev/origin origin
                          :type style-type})))))
 
+        on-script-copied
+        (mf/use-fn
+         (mf/deps from)
+         (fn []
+           (st/emit! (ev/event
+                      {::ev/name "copy-inspect-code"
+                       ::ev/origin (if (= :workspace from) "workspace" "viewer")
+                       :type "js"}))))
+
         {on-markup-pointer-down :on-pointer-down
          on-markup-lost-pointer-capture :on-lost-pointer-capture
          on-markup-pointer-move :on-pointer-move
@@ -196,6 +223,12 @@
          on-style-lost-pointer-capture :on-lost-pointer-capture
          on-style-pointer-move :on-pointer-move
          style-size :size}
+        (use-resize-hook :code 400 100 800 :y false :bottom)
+
+        {on-script-pointer-down :on-pointer-down
+         on-script-lost-pointer-capture :on-lost-pointer-capture
+         on-script-pointer-move :on-pointer-move
+         script-size :size}
         (use-resize-hook :code 400 100 800 :y false :bottom)
 
         ;; set-style
@@ -211,9 +244,9 @@
 
         handle-copy-all-code
         (mf/use-fn
-         (mf/deps style-code markup-code images-data fonts-data)
+         (mf/deps style-code markup-code script-code images-data fonts-data)
          (fn []
-           (clipboard/to-clipboard (gen-all-code style-code markup-code images-data fonts-data))
+           (clipboard/to-clipboard (gen-all-code style-code markup-code script-code images-data fonts-data))
            (let [origin (if (= :workspace from)
                           "workspace"
                           "viewer")]
@@ -379,4 +412,41 @@
       [:div {:class (stl/css :resize-area)
              :on-pointer-down on-markup-pointer-down
              :on-lost-pointer-capture on-markup-lost-pointer-capture
-             :on-pointer-move on-markup-pointer-move}]]]))
+             :on-pointer-move on-markup-pointer-move}]]
+
+     (when (some? script-code)
+       [:div {:class (stl/css-case :code-block true
+                                   :collapsed collapsed-script?)}
+        [:div {:class (stl/css :code-row-lang)}
+         [:button {:class (stl/css :toggle-btn)
+                   :data-type "script"
+                   :aria-label "JS"
+                   :aria-expanded (not collapsed-script?)
+                   :on-click handle-collapse}
+          [:> icon* {:icon-id (if collapsed-script? i/arrow-right i/arrow-down)
+                     :size "s"
+                     :class (stl/css :collapsabled-icon)}]]
+
+         [:div {:class (stl/css :code-lang-option)}
+          "JS"]
+
+         [:div {:class (stl/css :action-btns)}
+          [:> icon-button* {:variant "ghost"
+                            :aria-label (tr "inspect.code.expand-panel")
+                            :icon i/code
+                            :on-click on-expand}]
+
+          [:> copy-button* {:data script-code
+                            :class (stl/css :css-copy-btn)
+                            :on-copied on-script-copied}]]]
+
+        (when-not collapsed-script?
+          [:div {:class (stl/css :code-row-display)
+                 :style {:--code-height (dm/str (or script-size 400) "px")}}
+           [:> code-block* {:type "javascript"
+                            :code script-code}]])
+
+        [:div {:class (stl/css :resize-area)
+               :on-pointer-down on-script-pointer-down
+               :on-lost-pointer-capture on-script-lost-pointer-capture
+               :on-pointer-move on-script-pointer-move}]])]))

@@ -55,6 +55,8 @@
     :dimensions i/expand
     :sizing i/expand
     :shadow i/drop-shadow
+    :duration i/clock
+    :cubic-bezier i/easing-ease-in-out
     "add"))
 
 (def ^:private schema:token-group
@@ -156,7 +158,7 @@
            (let [token (ctob/get-token tokens-lib selected-token-set-id (:id token))]
              (dom/stop-propagation event)
              ;; Number tokens can't be applied via button click
-             (when (not= (:type token) :number)
+             (when-not (contains? #{:number :duration :cubic-bezier} (:type token))
                (if (and not-editing? (seq selected-shapes))
                  (st/emit! (dwta/toggle-token {:token token
                                                :shape-ids selected-ids}))

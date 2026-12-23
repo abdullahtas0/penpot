@@ -269,6 +269,7 @@
         type  (cto/dtcg-token-type->token-type type)
         value (case type
                 :font-family (ctob/convert-dtcg-font-family value)
+                :cubic-bezier (ctob/convert-dtcg-cubic-bezier value)
                 :typography  (ctob/convert-dtcg-typography-composite value)
                 :shadow      (ctob/convert-dtcg-shadow-composite value)
                 value)]

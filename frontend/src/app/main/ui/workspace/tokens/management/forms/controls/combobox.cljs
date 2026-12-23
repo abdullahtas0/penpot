@@ -15,6 +15,7 @@
    [app.main.data.style-dictionary :as sd]
    [app.main.data.tokenscript :as ts]
    [app.main.data.workspace.tokens.errors :as wte]
+   [app.main.data.workspace.tokens.format :as dwtf]
    [app.main.ui.context :as muc]
    [app.main.ui.ds.buttons.icon-button :refer [icon-button*]]
    [app.main.ui.ds.controls.input :as ds]
@@ -290,7 +291,7 @@
                                       (not touched?)
                                       (when (and (not error)
                                                  (csu/show-hint-on-open? (get-in @form [:data name]) value))
-                                        (reset! hint* {:message (tr "workspace.tokens.resolved-value" value)
+                                        (reset! hint* {:message (tr "workspace.tokens.resolved-value" (dwtf/format-token-value value))
                                                        :type "hint"}))
 
                                       error
@@ -301,7 +302,7 @@
                                           (reset! hint* {:message error :type "error"})))
 
                                       :else
-                                      (let [message (tr "workspace.tokens.resolved-value" value)]
+                                      (let [message (tr "workspace.tokens.resolved-value" (dwtf/format-token-value value))]
                                         (swap! form update :extra-errors dissoc name)
                                         (reset! hint* {:message message :type "hint"})))))))]
         (fn []

@@ -1605,6 +1605,18 @@
     ;; Reference value
     value))
 
+(defn convert-dtcg-cubic-bezier
+  "Convert the four numbers of a curve to the text that is edited. A reference
+  is already a text."
+  [value]
+  (if (sequential? value)
+    (str/join ", " value)
+    value))
+
+(defn- cubic-bezier-token->dtcg-token
+  [value]
+  (d/nilv (cto/parse-cubic-bezier value) value))
+
 (defn convert-dtcg-shadow-composite
   "Convert shadow token value from DTCG format to internal format."
   [value]
@@ -1684,6 +1696,7 @@
                                         (let [token-value (get v "$value")]
                                           (case token-type
                                             :font-family (convert-dtcg-font-family token-value)
+                                            :cubic-bezier (convert-dtcg-cubic-bezier token-value)
                                             :typography (convert-dtcg-typography-composite token-value)
                                             :shadow (convert-dtcg-shadow-composite token-value)
                                             token-value))

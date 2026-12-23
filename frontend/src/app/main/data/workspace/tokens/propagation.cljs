@@ -11,6 +11,7 @@
    [app.common.files.tokens :as cfo]
    [app.common.logging :as l]
    [app.common.time :as ct]
+   [app.common.types.shape.motion :as ctsm]
    [app.common.types.token :as ctt]
    [app.config :as cf]
    [app.main.data.changes :as dch]
@@ -153,6 +154,16 @@
                       (pcb/with-page page)
                       (pcb/mod-page {:background color})))))))))
 
+(defn- update-motions
+  "Set the values of the tokens that the motions of `shapes` use."
+  [page-id resolved-tokens shapes]
+  (let [update-shape #(ctsm/update-motions % ctsm/set-token-values resolved-tokens)
+        ids          (into [] (keep (fn [[id shape]]
+                                      (when (not= shape (update-shape shape)) id)))
+                           shapes)]
+    (when (seq ids)
+      (dwsh/update-shapes ids update-shape {:page-id page-id :ignore-touched true}))))
+
 (defn- scoped-shapes
   "Entries of `objects` for the shapes in `root-ids` and all their descendants."
   [objects root-ids]
@@ -212,6 +223,11 @@
               (rx/merge
                (when (seq observable) (apply rx/merge observable))
                (when (seq normal) (rx/concat-all (rx/of normal)))
+
+               (when-let [event (update-motions page-id
+                                                resolved-tokens
+                                                (if scoped? (scoped-shapes objects root-ids) objects))]
+                 (rx/of event))
 
                (when (and (not scoped?) (:background-token page))
                  (rx/of (update-canvas-background page-id resolved-tokens)))
