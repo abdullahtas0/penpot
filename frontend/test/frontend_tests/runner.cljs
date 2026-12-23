@@ -193,6 +193,7 @@
    [frontend-tests.ui.text-attrs-multiple-test]
    [frontend-tests.ui.text-styles-test]
    [frontend-tests.ui.viewer-lost-hover-test]
+   [frontend-tests.ui.viewer-motion-test]
    [frontend-tests.ui.viewer-scroll-animation-test]
    [frontend-tests.ui.viewer-smart-animate-test]
    [frontend-tests.ui.viewport-texts-html-test]
@@ -421,6 +422,7 @@
    'frontend-tests.ui.team-container-test
    'frontend-tests.ui.text-attrs-multiple-test
    'frontend-tests.ui.text-styles-test
+   'frontend-tests.ui.viewer-motion-test
    'frontend-tests.ui.viewer-lost-hover-test
    'frontend-tests.ui.viewer-smart-animate-test
    'frontend-tests.ui.viewer-scroll-animation-test

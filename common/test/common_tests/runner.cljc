@@ -75,6 +75,7 @@
    [common-tests.logic.comp-detach-with-nested-test]
    [common-tests.logic.comp-flex-interactions-test]
    [common-tests.logic.comp-main-edit-breaks-copy-slots-test]
+   [common-tests.logic.comp-motions-test]
    [common-tests.logic.comp-remove-swap-slots-test]
    [common-tests.logic.comp-reset-test]
    [common-tests.logic.comp-sync-layout-items-test]
@@ -82,6 +83,7 @@
    [common-tests.logic.comp-touched-test]
    [common-tests.logic.copying-and-duplicating-test]
    [common-tests.logic.duplicated-pages-test]
+   [common-tests.logic.motions-test]
    [common-tests.logic.move-shapes-test]
    [common-tests.logic.multiple-nesting-levels-test]
    [common-tests.logic.swap-and-reset-test]
@@ -126,6 +128,7 @@
    [common-tests.types.shape-decode-encode-test]
    [common-tests.types.shape-interactions-test]
    [common-tests.types.shape-layout-test]
+   [common-tests.types.shape-motion-test]
    [common-tests.types.shape-smart-animate-test]
    [common-tests.types.shape-test]
    [common-tests.types.stroke-test]
@@ -205,6 +208,7 @@
    'common-tests.logic.comp-detach-with-nested-test
    'common-tests.logic.comp-flex-interactions-test
    'common-tests.logic.comp-main-edit-breaks-copy-slots-test
+   'common-tests.logic.comp-motions-test
    'common-tests.logic.comp-remove-swap-slots-test
    'common-tests.logic.comp-reset-test
    'common-tests.logic.comp-sync-layout-items-test
@@ -212,6 +216,7 @@
    'common-tests.logic.comp-touched-test
    'common-tests.logic.copying-and-duplicating-test
    'common-tests.logic.duplicated-pages-test
+   'common-tests.logic.motions-test
    'common-tests.logic.move-shapes-test
    'common-tests.logic.multiple-nesting-levels-test
    'common-tests.logic.swap-and-reset-test
@@ -256,6 +261,7 @@
    'common-tests.types.shape-decode-encode-test
    'common-tests.types.shape-interactions-test
    'common-tests.types.shape-layout-test
+   'common-tests.types.shape-motion-test
    'common-tests.types.shape-smart-animate-test
    'common-tests.types.shape-test
    'common-tests.types.stroke-test
