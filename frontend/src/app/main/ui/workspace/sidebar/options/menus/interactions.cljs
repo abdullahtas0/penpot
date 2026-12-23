@@ -381,9 +381,12 @@
 
         animation-opts
         (mf/with-memo [basic-animation-opts]
-          (if (ctsi/allow-push? (:action-type interaction))
-            (d/concat-vec basic-animation-opts [{:value :push :label (tr "workspace.options.interaction-animation-push")}])
-            basic-animation-opts))
+          (cond-> basic-animation-opts
+            (ctsi/allow-push? (:action-type interaction))
+            (conj {:value :push :label (tr "workspace.options.interaction-animation-push")})
+
+            (ctsi/allow-smart-animate? (:action-type interaction))
+            (conj {:value :smart-animate :label (tr "workspace.options.interaction-animation-smart-animate")})))
 
         easing-options [{:icon :easing-linear      :value :linear      :label (tr "workspace.options.interaction-easing-linear")}
                         {:icon :easing-ease        :value :ease        :label (tr "workspace.options.interaction-easing-ease")}

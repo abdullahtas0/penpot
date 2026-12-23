@@ -2,6 +2,8 @@
 
 ### 🚀 Features
 
+- **plugin-types, plugins-runtime:** Added the `SmartAnimate` animation (`type: 'smart-animate'`) for the `navigate-to` action. The layers with the same name and type in both boards move from one place to the other.
+
 ### 🩹 Fixes
 
 - **plugins-runtime:** `Shape.remove()` and `penpot.ungroup()` on the root shape of a page (`page.root`, also returned by `page.findShapes()`) now raise a validation error. It used to delete the root and every shape in the page; the next save then failed, or the page was saved without a root and could no longer be edited. To clear a page, remove the children of its root (`page.root.children.forEach((shape) => shape.remove())`); a loop over `findShapes()` now stops at the root when `throwValidationErrors` is on. Closes #13416.

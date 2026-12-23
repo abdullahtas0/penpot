@@ -437,6 +437,11 @@
           :duration (obj/get animation "duration")
           :easing (-> (obj/get animation "easing") parse-keyword)}
 
+         :smart-animate
+         {:animation-type animation-type
+          :duration (obj/get animation "duration")
+          :easing (or (-> (obj/get animation "easing") parse-keyword) :ease-out)}
+
          nil)))))
 
 ;;export type Action =

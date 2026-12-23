@@ -33,6 +33,7 @@
    [app.main.ui.viewer.interactions :as interactions]
    [app.main.ui.viewer.login]
    [app.main.ui.viewer.share-link]
+   [app.main.ui.viewer.smart-animate :as smart-animate]
    [app.main.ui.viewer.thumbnails :refer [thumbnails-panel*]]
    [app.util.dom :as dom]
    [app.util.dom.normalize-wheel :as nw]
@@ -496,14 +497,28 @@
        (let [nav-animation (d/seek #(= (:kind %) :go-to-frame) (vals current-animations))]
          (when nav-animation
            (let [orig-viewport    (mf/ref-val orig-viewport-ref)
-                 current-viewport (mf/ref-val current-viewport-ref)]
-             (interactions/animate-go-to-frame
-              (:animation nav-animation)
-              current-viewport
-              orig-viewport
-              size
-              orig-size
-              wrapper-size))))))
+                 current-viewport (mf/ref-val current-viewport-ref)
+                 animation        (:animation nav-animation)]
+             (if (= :smart-animate (:animation-type animation))
+               (smart-animate/animate-boards
+                {:animation animation
+                 :objects (:objects page)
+                 :orig-frame orig-frame
+                 :dest-frame frame
+                 :orig-viewport orig-viewport
+                 :dest-viewport current-viewport
+                 :orig-size orig-size
+                 :dest-size size
+                 :wrapper-size wrapper-size
+                 :visible-height (:height (dom/get-client-size (mf/ref-val viewer-section-ref)))}
+                #(st/emit! (dv/complete-animation)))
+               (interactions/animate-go-to-frame
+                animation
+                current-viewport
+                orig-viewport
+                size
+                orig-size
+                wrapper-size)))))))
 
     (mf/use-effect
      (mf/deps current-animations)
