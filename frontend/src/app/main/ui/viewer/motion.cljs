@@ -992,14 +992,16 @@
   [player motion-id]
   (when-let [tracks (seq (find-tracks player motion-id))]
     (let [{:keys [owner motion]} (first tracks)
-          node                   (dom/get-element (dm/str "shape-" owner))]
+          viewport               @(:viewport player)
+          ;; The page can have more copies of the layer, that nobody sees
+          node                   (some-> viewport (dom/query (dm/str "#shape-" owner)))]
       (some-> ^js node (.scrollIntoView #js {:block "center" :inline "center" :behavior "instant"}))
       (start-tracks player tracks)
       #js {:trigger  (d/name (:trigger motion))
            :duration (ctsm/total-duration motion)
            :moves    (boolean (moves-something? tracks))
            :owner    (some-> node (dom/get-bounding-rect) (rect->js))
-           :board    (some-> @(:viewport player) (dom/get-bounding-rect) (rect->js))})))
+           :board    (some-> viewport (dom/get-bounding-rect) (rect->js))})))
 
 (defn- seek-capture
   "Go to a moment, in milliseconds or in the part of the way for the scroll.

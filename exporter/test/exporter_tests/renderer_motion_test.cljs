@@ -30,6 +30,10 @@
                         [(make-frame 0 (assoc owner :x -300 :y -300))]
                         screen))))
 
+(t/deftest the-pictures-do-not-have-what-is-behind-the-board
+  (t/is (= {:x 1 :y 48 :width 389 :height 800}
+           (rm/get-clip {:board {:x 0.4 :y 47.996 :width 390 :height 2000}} [] screen))))
+
 (t/deftest without-layers-the-pictures-are-of-the-board
   (t/is (= screen (rm/get-clip {:board board} [] screen))))
 

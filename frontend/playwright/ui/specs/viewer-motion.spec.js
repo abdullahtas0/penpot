@@ -982,6 +982,11 @@ test("A capture goes to any moment of a hover, and back", async ({ page }) => {
   const { viewer, info, seek } = await capture(page, hoverMotion);
   // 300 ms, and the last of the three layers waits two times 40
   expect(info).toMatchObject({ trigger: "hover", duration: 380, moves: true });
+  // Where people see the card, that is also in other places of the page
+  const place = await layer(viewer, card).boundingBox();
+  expect(info.owner.width).toBeGreaterThan(0);
+  expect(info.owner.x).toBeCloseTo(place.x, 0);
+  expect(info.owner.y).toBeCloseTo(place.y, 0);
 
   const middle = await seek(150);
   expect(middle.map((item) => item.id)).toEqual([image, title, card]);
