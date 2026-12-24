@@ -68,11 +68,21 @@
      :width (max 1 (- (mth/ceil (+ x width)) left))
      :height (max 1 (- (mth/ceil (+ y height)) top))}))
 
+(defn- whole-pixels
+  "Without the pixels of the border that also have what is behind."
+  [{:keys [x y width height]}]
+  (let [left (mth/ceil (- x 0.01))
+        top  (mth/ceil (- y 0.01))]
+    {:x left
+     :y top
+     :width (max 1 (- (mth/floor (+ x width 0.01)) left))
+     :height (max 1 (- (mth/floor (+ y height 0.01)) top))}))
+
 (defn get-clip
   "What the pictures show: the layer that starts the motion and all the places
   where the layers go, without leaving the board."
   [{:keys [owner board]} frames screen]
-  (let [visible (or (some-> board (intersect screen)) screen)
+  (let [visible (or (some-> board (intersect screen) (whole-pixels)) screen)
         rects   (cond->> (mapcat #(map :rect (:layers %)) frames)
                   (some? owner) (cons owner))]
     (round (or (when (seq rects)
@@ -185,7 +195,7 @@
   (let [columns (get-columns (count images) (:width clip))
         width   (min (:width clip)
                      (mth/floor (/ (- strip-width (* strip-gap (inc columns))) columns)))]
-    (str "<body style=\"margin:0;width:max-content;background:#777;color:#fff;"
+    (str "<!doctype html><body style=\"margin:0;width:max-content;background:#777;color:#fff;"
          "font:16px sans-serif;display:grid;grid-template-columns:repeat(" columns ",auto);"
          "gap:" strip-gap "px;padding:" strip-gap "px\">"
          (str/join (map (fn [label ^js image]
