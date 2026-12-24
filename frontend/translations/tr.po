@@ -2249,6 +2249,10 @@ msgstr "Çeşit özellikleri"
 msgid "inspect.attributes.variants"
 msgstr "Çeşitlerin özellikleri"
 
+#: src/app/main/ui/inspect/code.cljs
+msgid "inspect.code.motion-json"
+msgstr "Hareket JSON"
+
 #: src/app/main/ui/inspect/right_sidebar.cljs:169
 msgid "inspect.color-space-label"
 msgstr "Renk alanı seç"
@@ -5987,6 +5991,26 @@ msgstr "Çalışma yüzeyi bulunamadı."
 msgid "viewer.header.comments-section"
 msgstr "Yorumlar (%s)"
 
+#: src/app/main/ui/viewer/device.cljs
+msgid "viewer.header.device"
+msgstr "Cihaz"
+
+#: src/app/main/ui/viewer/device.cljs
+msgid "viewer.header.device.large-phone"
+msgstr "Büyük telefon"
+
+#: src/app/main/ui/viewer/device.cljs
+msgid "viewer.header.device.none"
+msgstr "Cihazsız"
+
+#: src/app/main/ui/viewer/device.cljs
+msgid "viewer.header.device.phone"
+msgstr "Telefon"
+
+#: src/app/main/ui/viewer/device.cljs
+msgid "viewer.header.device.tablet"
+msgstr "Tablet"
+
 #: src/app/main/ui/viewer/interactions.cljs:280
 msgid "viewer.header.dont-show-interactions"
 msgstr "Etkileşimleri gösterme"
@@ -7718,6 +7742,10 @@ msgid "workspace.options.motion.amount"
 msgstr "Görünen %"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.bounce"
+msgstr "Zıplama %"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.corners"
 msgstr "Köşeler"
 
@@ -7860,6 +7888,10 @@ msgid "workspace.options.motion.preset-parallax"
 msgstr "Paralaks"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.preset-pop-in"
+msgstr "Zıplayarak belir"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.preset-press"
 msgstr "Bas"
 
@@ -7882,6 +7914,10 @@ msgstr "Harf harf"
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.preset-split-words"
 msgstr "Kelime kelime"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.preset-spring-up"
+msgstr "Yaylanarak yüksel"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.presets"
@@ -7942,6 +7978,22 @@ msgstr "Tek parça"
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.split-word"
 msgstr "Kelime kelime"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.spring"
+msgstr "Yay"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.spring-bouncy"
+msgstr "Yay, zıplayan"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.spring-smooth"
+msgstr "Yay, yumuşak"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.spring-snappy"
+msgstr "Yay, çevik"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.stagger"

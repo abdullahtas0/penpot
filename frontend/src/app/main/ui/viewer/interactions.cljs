@@ -11,6 +11,7 @@
    [app.common.data.macros :as dm]
    [app.common.geom.point :as gpt]
    [app.common.types.page :as ctp]
+   [app.common.types.shape.easing :as ctse]
    [app.common.types.shape.motion :as ctsm]
    [app.common.types.shape.smart-animate :as ctsa]
    [app.common.uuid :as uuid]
@@ -345,7 +346,16 @@
         (when (= interactions-mode :show-on-click)
           [:> icon* {:icon-id i/tick :size "s" :class (stl/css :icon)}])]]]]))
 
-(defn animate-go-to-frame
+(defn- get-css-animation
+  "The animation with the time and the curve for the browser. A board or a color
+  that goes further than its place would show what is behind."
+  [{:keys [duration easing] :as animation}]
+  (let [easing (ctse/without-bounce easing)]
+    (assoc animation
+           :duration (ctse/play-duration duration easing)
+           :easing (ctse/easing->css easing))))
+
+(defn- go-to-frame
   [animation current-viewport orig-viewport current-size orig-size wrapper-size]
   (case (:animation-type animation)
 
@@ -372,13 +382,13 @@
                        #js {:opacity "0%"}]
                       #js {:delay (/ (:duration animation) 3)
                            :duration (/ (* 2 (:duration animation)) 3)
-                           :easing (name (:easing animation))})
+                           :easing (:easing animation)})
         (dom/animate! current-viewport
                       [#js {:opacity "0%"}
                        #js {:opacity "100%"}
                        #js {:opacity "100%"}]
                       #js {:duration (:duration animation)
-                           :easing (name (:easing animation))}
+                           :easing (:easing animation)}
                       #(st/emit! (dv/complete-animation))))
 
     :slide
@@ -394,7 +404,7 @@
                         [#js {:left (str "-" offset "px")}
                          #js {:left "0"}]
                         #js {:duration (:duration animation)
-                             :easing (name (:easing animation))}
+                             :easing (:easing animation)}
                         #(st/emit! (dv/complete-animation)))
           (when (:offset-effect animation)
             (dom/animate! orig-viewport
@@ -403,7 +413,7 @@
                            #js {:left (str (* offset 0.2) "px")
                                 :opacity "0"}]
                           #js {:duration (:duration animation)
-                               :easing (name (:easing animation))})))
+                               :easing (:easing animation)})))
 
         :left
         (let [offset (+ (:width current-size)
@@ -412,7 +422,7 @@
                         [#js {:right (str "-" offset "px")}
                          #js {:right "0"}]
                         #js {:duration (:duration animation)
-                             :easing (name (:easing animation))}
+                             :easing (:easing animation)}
                         #(st/emit! (dv/complete-animation)))
           (when (:offset-effect animation)
             (dom/animate! orig-viewport
@@ -421,7 +431,7 @@
                            #js {:right (str (* offset 0.2) "px")
                                 :opacity "0"}]
                           #js {:duration (:duration animation)
-                               :easing (name (:easing animation))})))
+                               :easing (:easing animation)})))
 
         :up
         (let [offset (+ (:height current-size)
@@ -430,7 +440,7 @@
                         [#js {:bottom (str "-" offset "px")}
                          #js {:bottom "0"}]
                         #js {:duration (:duration animation)
-                             :easing (name (:easing animation))}
+                             :easing (:easing animation)}
                         #(st/emit! (dv/complete-animation)))
           (when (:offset-effect animation)
             (dom/animate! orig-viewport
@@ -439,7 +449,7 @@
                            #js {:bottom (str (* offset 0.2) "px")
                                 :opacity "0"}]
                           #js {:duration (:duration animation)
-                               :easing (name (:easing animation))})))
+                               :easing (:easing animation)})))
 
         :down
         (let [offset (+ (:height current-size)
@@ -448,7 +458,7 @@
                         [#js {:top (str "-" offset "px")}
                          #js {:top "0"}]
                         #js {:duration (:duration animation)
-                             :easing (name (:easing animation))}
+                             :easing (:easing animation)}
                         #(st/emit! (dv/complete-animation)))
           (when (:offset-effect animation)
             (dom/animate! orig-viewport
@@ -457,7 +467,7 @@
                            #js {:top (str (* offset 0.2) "px")
                                 :opacity "0"}]
                           #js {:duration (:duration animation)
-                               :easing (name (:easing animation))}))))
+                               :easing (:easing animation)}))))
 
       :out
       (case (:direction animation)
@@ -470,7 +480,7 @@
                         [#js {:right "0"}
                          #js {:right (str "-" offset "px")}]
                         #js {:duration (:duration animation)
-                             :easing (name (:easing animation))}
+                             :easing (:easing animation)}
                         #(st/emit! (dv/complete-animation)))
           (when (:offset-effect animation)
             (dom/animate! current-viewport
@@ -479,7 +489,7 @@
                            #js {:right "0"
                                 :opacity "100%"}]
                           #js {:duration (:duration animation)
-                               :easing (name (:easing animation))})))
+                               :easing (:easing animation)})))
 
         :left
         (let [offset (+ (:width orig-size)
@@ -489,7 +499,7 @@
                         [#js {:left "0"}
                          #js {:left (str "-" offset "px")}]
                         #js {:duration (:duration animation)
-                             :easing (name (:easing animation))}
+                             :easing (:easing animation)}
                         #(st/emit! (dv/complete-animation)))
           (when (:offset-effect animation)
             (dom/animate! current-viewport
@@ -498,7 +508,7 @@
                            #js {:left "0"
                                 :opacity "100%"}]
                           #js {:duration (:duration animation)
-                               :easing (name (:easing animation))})))
+                               :easing (:easing animation)})))
 
         :up
         (let [offset (+ (:height orig-size)
@@ -508,7 +518,7 @@
                         [#js {:top "0"}
                          #js {:top (str "-" offset "px")}]
                         #js {:duration (:duration animation)
-                             :easing (name (:easing animation))}
+                             :easing (:easing animation)}
                         #(st/emit! (dv/complete-animation)))
           (when (:offset-effect animation)
             (dom/animate! current-viewport
@@ -517,7 +527,7 @@
                            #js {:top "0"
                                 :opacity "100%"}]
                           #js {:duration (:duration animation)
-                               :easing (name (:easing animation))})))
+                               :easing (:easing animation)})))
 
         :down
         (let [offset (+ (:height orig-size)
@@ -527,7 +537,7 @@
                         [#js {:bottom "0"}
                          #js {:bottom (str "-" offset "px")}]
                         #js {:duration (:duration animation)
-                             :easing (name (:easing animation))}
+                             :easing (:easing animation)}
                         #(st/emit! (dv/complete-animation)))
           (when (:offset-effect animation)
             (dom/animate! current-viewport
@@ -536,7 +546,7 @@
                            #js {:bottom "0"
                                 :opacity "100%"}]
                           #js {:duration (:duration animation)
-                               :easing (name (:easing animation))})))))
+                               :easing (:easing animation)})))))
 
     :push
     (case (:direction animation)
@@ -547,13 +557,13 @@
                       [#js {:left (str "-" offset "px")}
                        #js {:left "0"}]
                       #js {:duration (:duration animation)
-                           :easing (name (:easing animation))}
+                           :easing (:easing animation)}
                       #(st/emit! (dv/complete-animation)))
         (dom/animate! orig-viewport
                       [#js {:left "0"}
                        #js {:left (str offset "px")}]
                       #js {:duration (:duration animation)
-                           :easing (name (:easing animation))}))
+                           :easing (:easing animation)}))
 
       :left
       (let [offset (:width wrapper-size)]
@@ -561,13 +571,13 @@
                       [#js {:right (str "-" offset "px")}
                        #js {:right "0"}]
                       #js {:duration (:duration animation)
-                           :easing (name (:easing animation))}
+                           :easing (:easing animation)}
                       #(st/emit! (dv/complete-animation)))
         (dom/animate! orig-viewport
                       [#js {:right "0"}
                        #js {:right (str offset "px")}]
                       #js {:duration (:duration animation)
-                           :easing (name (:easing animation))}))
+                           :easing (:easing animation)}))
 
       :up
       (let [offset (:height wrapper-size)]
@@ -575,13 +585,13 @@
                       [#js {:bottom (str "-" offset "px")}
                        #js {:bottom "0"}]
                       #js {:duration (:duration animation)
-                           :easing (name (:easing animation))}
+                           :easing (:easing animation)}
                       #(st/emit! (dv/complete-animation)))
         (dom/animate! orig-viewport
                       [#js {:bottom "0"}
                        #js {:bottom (str offset "px")}]
                       #js {:duration (:duration animation)
-                           :easing (name (:easing animation))}))
+                           :easing (:easing animation)}))
 
       :down
       (let [offset (:height wrapper-size)]
@@ -589,15 +599,19 @@
                       [#js {:top (str "-" offset "px")}
                        #js {:top "0"}]
                       #js {:duration (:duration animation)
-                           :easing (name (:easing animation))}
+                           :easing (:easing animation)}
                       #(st/emit! (dv/complete-animation)))
         (dom/animate! orig-viewport
                       [#js {:top "0"}
                        #js {:top (str offset "px")}]
                       #js {:duration (:duration animation)
-                           :easing (name (:easing animation))})))))
+                           :easing (:easing animation)})))))
 
-(defn animate-open-overlay
+(defn animate-go-to-frame
+  [animation & viewports]
+  (apply go-to-frame (get-css-animation animation) viewports))
+
+(defn- open-overlay
   [animation overlay-viewport
    wrapper-size overlay-size overlay-position]
   (when (some? overlay-viewport)
@@ -608,7 +622,7 @@
                     [#js {:opacity "0"}
                      #js {:opacity "100"}]
                     #js {:duration (:duration animation)
-                         :easing (name (:easing animation))}
+                         :easing (:easing animation)}
                     #(st/emit! (dv/complete-animation)))
 
       :slide
@@ -619,7 +633,7 @@
                       [#js {:left (str "-" (:width overlay-size) "px")}
                        #js {:left (str (:x overlay-position) "px")}]
                       #js {:duration (:duration animation)
-                           :easing (name (:easing animation))}
+                           :easing (:easing animation)}
                       #(st/emit! (dv/complete-animation)))
 
         :left
@@ -627,7 +641,7 @@
                       [#js {:left (str (:width wrapper-size) "px")}
                        #js {:left (str (:x overlay-position) "px")}]
                       #js {:duration (:duration animation)
-                           :easing (name (:easing animation))}
+                           :easing (:easing animation)}
                       #(st/emit! (dv/complete-animation)))
 
         :up
@@ -635,7 +649,7 @@
                       [#js {:top (str (:height wrapper-size) "px")}
                        #js {:top (str (:y overlay-position) "px")}]
                       #js {:duration (:duration animation)
-                           :easing (name (:easing animation))}
+                           :easing (:easing animation)}
                       #(st/emit! (dv/complete-animation)))
 
         :down
@@ -643,10 +657,10 @@
                       [#js {:top (str "-" (:height overlay-size) "px")}
                        #js {:top (str (:y overlay-position) "px")}]
                       #js {:duration (:duration animation)
-                           :easing (name (:easing animation))}
+                           :easing (:easing animation)}
                       #(st/emit! (dv/complete-animation)))))))
 
-(defn animate-close-overlay
+(defn- close-overlay
   [animation overlay-viewport
    wrapper-size overlay-size overlay-position overlay-id]
   (when (some? overlay-viewport)
@@ -657,7 +671,7 @@
                     [#js {:opacity "100"}
                      #js {:opacity "0"}]
                     #js {:duration (:duration animation)
-                         :easing (name (:easing animation))}
+                         :easing (:easing animation)}
                     #(st/emit! (dv/complete-animation)
                                (dv/close-overlay overlay-id)))
 
@@ -669,7 +683,7 @@
                       [#js {:left (str (:x overlay-position) "px")}
                        #js {:left (str (:width wrapper-size) "px")}]
                       #js {:duration (:duration animation)
-                           :easing (name (:easing animation))}
+                           :easing (:easing animation)}
                       #(st/emit! (dv/complete-animation)
                                  (dv/close-overlay overlay-id)))
 
@@ -678,7 +692,7 @@
                       [#js {:left (str (:x overlay-position) "px")}
                        #js {:left (str "-" (:width overlay-size) "px")}]
                       #js {:duration (:duration animation)
-                           :easing (name (:easing animation))}
+                           :easing (:easing animation)}
                       #(st/emit! (dv/complete-animation)
                                  (dv/close-overlay overlay-id)))
 
@@ -687,7 +701,7 @@
                       [#js {:top (str (:y overlay-position) "px")}
                        #js {:top (str "-" (:height overlay-size) "px")}]
                       #js {:duration (:duration animation)
-                           :easing (name (:easing animation))}
+                           :easing (:easing animation)}
                       #(st/emit! (dv/complete-animation)
                                  (dv/close-overlay overlay-id)))
 
@@ -696,7 +710,14 @@
                       [#js {:top (str (:y overlay-position) "px")}
                        #js {:top (str (:height wrapper-size) "px")}]
                       #js {:duration (:duration animation)
-                           :easing (name (:easing animation))}
+                           :easing (:easing animation)}
                       #(st/emit! (dv/complete-animation)
                                  (dv/close-overlay overlay-id)))))))
 
+(defn animate-open-overlay
+  [animation & params]
+  (apply open-overlay (get-css-animation animation) params))
+
+(defn animate-close-overlay
+  [animation & params]
+  (apply close-overlay (get-css-animation animation) params))

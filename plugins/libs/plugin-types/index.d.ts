@@ -1825,7 +1825,7 @@ export interface Dissolve {
    * Function that the dissolve effect will follow for the interpolation.
    * Defaults to `linear`.
    */
-  readonly easing?: 'linear' | 'ease' | 'ease-in' | 'ease-out' | 'ease-in-out';
+  readonly easing?: MotionEasing;
 }
 
 /**
@@ -2829,6 +2829,467 @@ export interface Interaction {
    * Removes the interaction
    */
   remove(): void;
+}
+
+/**
+ * Curve of a motion: the name of a curve, the four numbers of a cubic bezier or
+ * a spring.
+ */
+export type MotionEasing =
+  | 'linear'
+  | 'ease'
+  | 'ease-in'
+  | 'ease-out'
+  | 'ease-in-out'
+  | [number, number, number, number]
+  | MotionSpring;
+
+/**
+ * A spring. It gets close to the end in the duration of the motion, and it can go
+ * past the end before it rests.
+ */
+export interface MotionSpring {
+  /**
+   * Type of the curve.
+   */
+  type: 'spring';
+
+  /**
+   * How much it goes past the end, from `0` (nothing) to `0.5`. `0.15` is a quick
+   * answer and `0.3` is playful.
+   */
+  bounce: number;
+}
+
+/**
+ * The values of a layer in one moment of a motion. What is left out is the same as
+ * in the drawn layer.
+ */
+export interface MotionStep {
+  /**
+   * The moment, from `0` (start) to `1` (end). The steps are sorted by it.
+   */
+  at: number;
+
+  /**
+   * Horizontal distance in pixels from the place where the layer was drawn.
+   */
+  x?: number;
+
+  /**
+   * Vertical distance in pixels from the place where the layer was drawn.
+   */
+  y?: number;
+
+  /**
+   * Scale, where `1` is the drawn size.
+   */
+  scale?: number;
+
+  /**
+   * Rotation in degrees, added to the one of the layer.
+   */
+  rotate?: number;
+
+  /**
+   * Opacity from `0` to `1`, multiplied by the one of the layer.
+   */
+  opacity?: number;
+}
+
+/**
+ * How a layer is painted while a `hover` or `press` motion is active. The texts
+ * only change their fills.
+ */
+export interface MotionLook {
+  /**
+   * The fills, without images and without colors of a library.
+   */
+  fills?: Fill[];
+
+  /**
+   * The strokes.
+   */
+  strokes?: Stroke[];
+
+  /**
+   * The shadows.
+   */
+  shadow?: Shadow[];
+
+  /**
+   * Radius of the top left corner.
+   */
+  r1?: number;
+
+  /**
+   * Radius of the top right corner.
+   */
+  r2?: number;
+
+  /**
+   * Radius of the bottom right corner.
+   */
+  r3?: number;
+
+  /**
+   * Radius of the bottom left corner.
+   */
+  r4?: number;
+}
+
+/**
+ * Moves the words or the letters of a text one by one.
+ */
+export interface MotionSplit {
+  /**
+   * The pieces of the text.
+   */
+  by: 'word' | 'letter';
+
+  /**
+   * Milliseconds between a piece and the next one.
+   */
+  each: number;
+}
+
+/**
+ * Moves the content of a board without end.
+ */
+export interface MotionMarquee {
+  /**
+   * Where the content goes.
+   */
+  direction: 'left' | 'right' | 'up' | 'down';
+
+  /**
+   * Pixels per second, from `1` to `5000`.
+   */
+  speed: number;
+
+  /**
+   * Pixels between the end of the content and its next copy.
+   */
+  gap: number;
+
+  /**
+   * What multiplies the speed while the pointer is over the board, from `0`
+   * (stopped) to `1`.
+   */
+  hoverSpeed: number;
+}
+
+/**
+ * A layer that a motion moves.
+ */
+export interface MotionTarget {
+  /**
+   * The id of the layer. It has to be in the same outermost board as the layer
+   * that has the motion.
+   */
+  shape: string;
+
+  /**
+   * From 1 to 16 steps. Without a step at `0` or at `1`, that end is the drawn
+   * layer.
+   */
+  steps: MotionStep[];
+
+  /**
+   * How the layer is painted. Only for `hover` and `press`.
+   */
+  look?: MotionLook;
+
+  /**
+   * Divides a text. Only for `appear`.
+   */
+  split?: MotionSplit;
+}
+
+/**
+ * A movement that plays inside of a board, without changing to another one. The
+ * layer that has it is the one that starts it.
+ */
+export interface Motion {
+  /**
+   * The id of the motion. A new one is created when it's left out.
+   */
+  id?: string;
+
+  /**
+   * What starts the motion:
+   * - 'hover': the pointer is over the layer. It goes back when it leaves.
+   * - 'press': the layer is pressed. It goes back when it's released.
+   * - 'appear': the layer becomes visible.
+   * - 'scroll': it follows the scroll, so it has no time.
+   * - 'loop': it repeats without end.
+   */
+  trigger: 'hover' | 'press' | 'appear' | 'scroll' | 'loop';
+
+  /**
+   * Milliseconds, from `0` to `60000`. It has a usual value for each trigger.
+   */
+  duration?: number;
+
+  /**
+   * Milliseconds before it starts. Defaults to `0`.
+   */
+  delay?: number;
+
+  /**
+   * The curve. It has a usual one for each trigger. A `scroll` can't have a
+   * spring.
+   */
+  easing?: MotionEasing;
+
+  /**
+   * The names of the tokens where the duration and the curve come from. The motion
+   * keeps the values too.
+   */
+  tokens?: { duration?: string; easing?: string };
+
+  /**
+   * The point that stays when it scales or rotates. Defaults to `center`.
+   */
+  origin?: 'center' | 'top' | 'bottom' | 'left' | 'right';
+
+  /**
+   * Milliseconds between a target and the next one.
+   */
+  stagger?: number;
+
+  /**
+   * Part of the layer that has to be visible to start, from `0` to `1`. Only for
+   * `appear`.
+   */
+  amount?: number;
+
+  /**
+   * If it plays again each time that the layer appears. Only for `appear`.
+   */
+  repeat?: 'once' | 'every-time';
+
+  /**
+   * Part of the way of the layer through the screen where the scroll moves it, as
+   * its start and its end from `0` to `1`. Only for `scroll`.
+   */
+  range?: [number, number];
+
+  /**
+   * If each turn starts again or goes back. Only for `loop`.
+   */
+  direction?: 'normal' | 'alternate';
+
+  /**
+   * Moves the content of the board without end. Only for a `loop` with one target.
+   */
+  marquee?: MotionMarquee;
+
+  /**
+   * From 1 to 64 layers.
+   */
+  targets: MotionTarget[];
+}
+
+/**
+ * The effects of the editor:
+ * - on hover: 'lift', 'grow', 'reveal-text' (shows the texts of the layer)
+ * - on press: 'press'
+ * - when it appears: 'fade-up', 'fade-in', 'scale-in', 'pop-in', 'spring-up' and,
+ *   only for texts, 'split-words' and 'split-letters'
+ * - with the scroll: 'parallax'
+ * - in a loop: 'float', 'spin' and, only for boards, 'marquee'
+ */
+export type MotionPreset =
+  | 'lift'
+  | 'grow'
+  | 'press'
+  | 'reveal-text'
+  | 'fade-up'
+  | 'fade-in'
+  | 'scale-in'
+  | 'pop-in'
+  | 'spring-up'
+  | 'split-words'
+  | 'split-letters'
+  | 'parallax'
+  | 'float'
+  | 'spin'
+  | 'marquee';
+
+/**
+ * A motion as data for other platforms.
+ */
+export interface MotionSpecItem {
+  id: string;
+
+  /**
+   * The name of the owner and what starts the motion.
+   */
+  name: string;
+  ownerId: string;
+  owner: string;
+  trigger: Motion['trigger'];
+  duration: number;
+  delay: number;
+  stagger?: number;
+  easing: MotionEasing;
+
+  /**
+   * The names of the tokens where the values come from.
+   */
+  tokens?: { duration?: string; easing?: string };
+  origin: string;
+  amount?: number;
+  repeat?: string;
+  range?: [number, number];
+  direction?: string;
+  targets: { id: string; layer: string; steps: MotionStep[] }[];
+
+  /**
+   * What has to be written by hand in the other platforms.
+   */
+  unsupported?: {
+    id: string;
+    layer: string;
+    feature: 'look' | 'split' | 'marquee';
+  }[];
+}
+
+/**
+ * A smart animate transition as data for other platforms.
+ */
+export interface MotionSpecTransition {
+  fromId: string;
+  from: string;
+  toId: string;
+  to: string;
+  triggerId: string;
+  trigger: string;
+  duration: number;
+  easing: MotionEasing;
+
+  /**
+   * The names of the layers that go from one board to the other.
+   */
+  shared: string[];
+
+  /**
+   * The ids of those layers in each board.
+   */
+  sharedIds: [string, string][];
+}
+
+/**
+ * All the movement of a design as data.
+ */
+export interface MotionSpec {
+  version: number;
+  motions: MotionSpecItem[];
+  transitions: MotionSpecTransition[];
+}
+
+/**
+ * What `shape.exportMotion` takes pictures of.
+ */
+export interface MotionExportOptions {
+  /**
+   * The id of the motion. Without it, the first one of the shape.
+   */
+  motionId?: string;
+
+  /**
+   * From 1 to 8 moments, in milliseconds. The ones of a `scroll` are the part of
+   * the way, from 0 to 1. Without them, some along the whole motion.
+   */
+  moments?: number[];
+
+  /**
+   * Show what sees somebody who asked their system for less motion.
+   */
+  reducedMotion?: boolean;
+}
+
+/**
+ * Where a layer is in a moment of a motion. It doesn't have the values of a text
+ * that is divided nor of a marquee, that are not only in one place.
+ */
+export interface MotionFrameLayer {
+  /**
+   * The id of the layer.
+   */
+  id: string;
+
+  /**
+   * The name of the layer.
+   */
+  layer: string;
+  x?: number;
+  y?: number;
+  scale?: number;
+  rotate?: number;
+  opacity?: number;
+}
+
+/**
+ * The pictures of a motion.
+ */
+export interface MotionExport {
+  /**
+   * A png with all the pictures, in the order of the moments.
+   */
+  image: Uint8Array;
+
+  /**
+   * What starts the motion.
+   */
+  trigger: Motion['trigger'];
+
+  /**
+   * The milliseconds until all the layers are still, that for a spring are more
+   * than its `duration`.
+   */
+  duration: number;
+
+  /**
+   * Where the layers are in each moment.
+   */
+  frames: { at: number; layers: MotionFrameLayer[] }[];
+
+  /**
+   * What looks wrong, to be read by people.
+   */
+  warnings: string[];
+}
+
+/**
+ * What can be changed in an effect when it's added.
+ */
+export interface MotionPresetOptions {
+  /**
+   * Milliseconds, from `0` to `60000`.
+   */
+  duration?: number;
+
+  /**
+   * Milliseconds before it starts.
+   */
+  delay?: number;
+
+  /**
+   * Milliseconds between a target and the next one.
+   */
+  stagger?: number;
+
+  /**
+   * The curve.
+   */
+  easing?: MotionEasing;
+
+  /**
+   * Uses a spring with this bounce, from `0` to `0.5`, instead of `easing`.
+   */
+  bounce?: number;
 }
 
 /**
@@ -4046,7 +4507,7 @@ export interface Push {
    * Function that the push effect will follow for the interpolation.
    * Defaults to `linear`
    */
-  readonly easing?: 'linear' | 'ease' | 'ease-in' | 'ease-out' | 'ease-in-out';
+  readonly easing?: MotionEasing;
 }
 
 /**
@@ -4551,6 +5012,68 @@ export interface ShapeBase extends PluginData {
   export(config: Export): Promise<Uint8Array>;
 
   /**
+   * The motions that this shape starts, as plain objects. To change them assign
+   * the whole list, that is a single step to undo; `null` or an empty list removes
+   * them.
+   *
+   * @example
+   * ```js
+   * shape.motions = [{
+   *   trigger: 'appear',
+   *   duration: 500,
+   *   easing: { type: 'spring', bounce: 0.3 },
+   *   targets: [{ shape: shape.id, steps: [{ at: 0, y: 48, opacity: 0 }] }],
+   * }];
+   * ```
+   */
+  get motions(): Motion[];
+  set motions(value: Motion[] | null);
+
+  /**
+   * Adds one of the effects of the editor to the shape.
+   *
+   * @param preset the name of the effect
+   * @param options what changes from the usual values of the effect
+   * @returns the motion that was added
+   *
+   * @example
+   * ```js
+   * shape.addMotionPreset('pop-in', { delay: 100, bounce: 0.2 });
+   * ```
+   */
+  addMotionPreset(preset: MotionPreset, options?: MotionPresetOptions): Motion;
+
+  /**
+   * The motions of the shape and of everything inside it, with the animated
+   * transitions to other boards, as plain data to write their code in other
+   * platforms.
+   *
+   * @returns the data, or null if there is no motion
+   *
+   * @example
+   * ```js
+   * const spec = board.getMotionSpec();
+   * ```
+   */
+  getMotionSpec(): MotionSpec | null;
+
+  /**
+   * Takes pictures of a motion of the shape, as it plays in the preview, in one
+   * image with a picture for each moment. The file is not changed.
+   *
+   * @param options which motion and which moments
+   * @returns the image, where the layers are in each moment, and what looks wrong
+   *
+   * @example
+   * ```js
+   * const { image, frames, warnings } = await shape.exportMotion({
+   *   moments: [0, 100, 250, 400, 600],
+   * });
+   * ```
+   */
+  exportMotion(options?: MotionExportOptions): Promise<MotionExport>;
+
+  /**
    * The interactions for the current shape.
    */
   readonly interactions: Interaction[];
@@ -4662,7 +5185,7 @@ export interface Slide {
    * Function that the slide effect will follow for the interpolation.
    * Defaults to `linear`.
    */
-  readonly easing?: 'linear' | 'ease' | 'ease-in' | 'ease-out' | 'ease-in-out';
+  readonly easing?: MotionEasing;
 }
 
 /**
@@ -4685,7 +5208,7 @@ export interface SmartAnimate {
    * Function that the smart animate effect will follow for the interpolation.
    * Defaults to `ease-out`.
    */
-  readonly easing?: 'linear' | 'ease' | 'ease-in' | 'ease-out' | 'ease-in-out';
+  readonly easing?: MotionEasing;
 }
 
 /**

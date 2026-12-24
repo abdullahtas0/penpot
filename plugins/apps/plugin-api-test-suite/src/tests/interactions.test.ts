@@ -49,6 +49,21 @@ describe('Interactions', () => {
     }
   });
 
+  test('the easing of an animation can be a spring or a bezier', (ctx) => {
+    const spring = { type: 'spring', bounce: 0.3 } as const;
+    const bezier = [0.4, 0, 0.2, 1] as [number, number, number, number];
+    for (const easing of [spring, bezier]) {
+      const { action } = rect(ctx).addInteraction('click', {
+        type: 'navigate-to',
+        destination: board(ctx),
+        animation: { type: 'smart-animate', duration: 450, easing },
+      });
+      expect(action.type === 'navigate-to' && action.animation?.easing).toEqual(
+        easing,
+      );
+    }
+  });
+
   test('open-overlay interaction round-trips', (ctx) => {
     const overlay = board(ctx);
     const r = rect(ctx);

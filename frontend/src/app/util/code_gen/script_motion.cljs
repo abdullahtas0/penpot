@@ -13,6 +13,7 @@
    [app.common.files.helpers :as cfh]
    [app.common.geom.rect :as grc]
    [app.common.math :as mth]
+   [app.common.types.shape.easing :as ctse]
    [app.common.types.shape.motion :as ctsm]
    [app.util.code-gen.motion :as cgm]
    [cuerdas.core :as str]))
@@ -339,9 +340,9 @@ motions.state.forEach(({ owner, selector, name, press }) => {
                                  :frames (get-frames (:steps target)
                                                      ;; The pieces are inside of the layer
                                                      (if split 1 (cgm/base-opacity objects shape)))
-                                 :options {:duration (:duration motion)
+                                 :options {:duration (ctse/play-duration (:duration motion) (:easing motion))
                                            :delay (ctsm/target-delay motion index)
-                                           :easing (ctsm/easing->css (:easing motion))}
+                                           :easing (ctse/easing->css (:easing motion))}
                                  :still (empty? (cgm/changed-values [end]))}
                           (some? split)
                           (assoc :split split))))
@@ -355,7 +356,7 @@ motions.state.forEach(({ owner, selector, name, press }) => {
      :targets (mapv (fn [{:keys [target shape]}]
                       {:selector (cgm/selector objects shape)
                        :frames (get-frames (:steps target) (cgm/base-opacity objects shape))
-                       :easing (ctsm/easing->css (:easing motion))})
+                       :easing (ctse/easing->css (:easing motion))})
                     tracks)}))
 
 (defn- get-marquee

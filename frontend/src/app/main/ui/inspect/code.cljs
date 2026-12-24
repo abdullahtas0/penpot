@@ -130,6 +130,7 @@
         collapsed-css?    (contains? @collapsed* :css)
         collapsed-markup? (contains? @collapsed* :markup)
         collapsed-script? (contains? @collapsed* :script)
+        collapsed-motion? (contains? @collapsed* :motion)
 
         ;; With render-wasm active, never use classic SVG codegen for SVG markup.
         wasm-svg-markup? (features/use-feature "render-wasm/v1")
@@ -180,6 +181,10 @@
         (mf/with-memo [objects all-children]
           (cg/generate-script-code objects all-children))
 
+        motion-json
+        (mf/with-memo [objects all-children]
+          (cg/generate-motion-json objects all-children))
+
         on-markup-copied
         (mf/use-fn
          (mf/deps markup-type from)
@@ -213,6 +218,15 @@
                        ::ev/origin (if (= :workspace from) "workspace" "viewer")
                        :type "js"}))))
 
+        on-motion-copied
+        (mf/use-fn
+         (mf/deps from)
+         (fn []
+           (st/emit! (ev/event
+                      {::ev/name "copy-inspect-code"
+                       ::ev/origin (if (= :workspace from) "workspace" "viewer")
+                       :type "motion-json"}))))
+
         {on-markup-pointer-down :on-pointer-down
          on-markup-lost-pointer-capture :on-lost-pointer-capture
          on-markup-pointer-move :on-pointer-move
@@ -229,6 +243,12 @@
          on-script-lost-pointer-capture :on-lost-pointer-capture
          on-script-pointer-move :on-pointer-move
          script-size :size}
+        (use-resize-hook :code 400 100 800 :y false :bottom)
+
+        {on-motion-pointer-down :on-pointer-down
+         on-motion-lost-pointer-capture :on-lost-pointer-capture
+         on-motion-pointer-move :on-pointer-move
+         motion-size :size}
         (use-resize-hook :code 400 100 800 :y false :bottom)
 
         ;; set-style
@@ -449,4 +469,41 @@
         [:div {:class (stl/css :resize-area)
                :on-pointer-down on-script-pointer-down
                :on-lost-pointer-capture on-script-lost-pointer-capture
-               :on-pointer-move on-script-pointer-move}]])]))
+               :on-pointer-move on-script-pointer-move}]])
+
+     (when (some? motion-json)
+       [:div {:class (stl/css-case :code-block true
+                                   :collapsed collapsed-motion?)}
+        [:div {:class (stl/css :code-row-lang)}
+         [:button {:class (stl/css :toggle-btn)
+                   :data-type "motion"
+                   :aria-label (tr "inspect.code.motion-json")
+                   :aria-expanded (not collapsed-motion?)
+                   :on-click handle-collapse}
+          [:> icon* {:icon-id (if collapsed-motion? i/arrow-right i/arrow-down)
+                     :size "s"
+                     :class (stl/css :collapsabled-icon)}]]
+
+         [:div {:class (stl/css :code-lang-option)}
+          (tr "inspect.code.motion-json")]
+
+         [:div {:class (stl/css :action-btns)}
+          [:> icon-button* {:variant "ghost"
+                            :aria-label (tr "inspect.code.expand-panel")
+                            :icon i/code
+                            :on-click on-expand}]
+
+          [:> copy-button* {:data motion-json
+                            :class (stl/css :css-copy-btn)
+                            :on-copied on-motion-copied}]]]
+
+        (when-not collapsed-motion?
+          [:div {:class (stl/css :code-row-display)
+                 :style {:--code-height (dm/str (or motion-size 400) "px")}}
+           [:> code-block* {:type "json"
+                            :code motion-json}]])
+
+        [:div {:class (stl/css :resize-area)
+               :on-pointer-down on-motion-pointer-down
+               :on-lost-pointer-capture on-motion-lost-pointer-capture
+               :on-pointer-move on-motion-pointer-move}]])]))

@@ -8,6 +8,7 @@
   (:require
    [app.common.data :as d]
    [app.common.data.macros :as dm]
+   [app.common.json :as json]
    [app.common.types.stroke :as cts]
    [app.plugins.image-data :refer [create-image-data]]
    [app.util.object :as obj]))
@@ -446,6 +447,12 @@
 ;;
 ;; export type Animation = Dissolve | Slide | Push;
 
+(defn- format-easing
+  [easing]
+  (if (coll? easing)
+    (json/->js easing)
+    (format-key easing)))
+
 (defn format-animation
   [animation]
   (when animation
@@ -455,26 +462,26 @@
        :dissolve
        #js {:type "dissolve"
             :duration (:duration animation)
-            :easing (format-key (:easing animation))}
+            :easing (format-easing (:easing animation))}
 
        :slide
        #js {:type "slide"
             :way (format-key (:way animation))
             :direction (format-key (:direction animation))
             :duration (:duration animation)
-            :easing (format-key (:easing animation))
+            :easing (format-easing (:easing animation))
             :offsetEffect (:offset-effect animation)}
 
        :push
        #js {:type "push"
             :direction (format-key (:direction animation))
             :duration (:duration animation)
-            :easing (format-key (:easing animation))}
+            :easing (format-easing (:easing animation))}
 
        :smart-animate
        #js {:type "smart-animate"
             :duration (:duration animation)
-            :easing (format-key (:easing animation))}
+            :easing (format-easing (:easing animation))}
        nil))))
 
 ;;export type Action =

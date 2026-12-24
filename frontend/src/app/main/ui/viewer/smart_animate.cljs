@@ -17,6 +17,7 @@
    [app.common.geom.matrix :as gmt]
    [app.common.geom.point :as gpt]
    [app.common.geom.rect :as grc]
+   [app.common.types.shape.easing :as ctse]
    [app.common.types.shape.smart-animate :as ctsa]
    [app.util.dom :as dom]
    [app.util.object :as obj]))
@@ -291,8 +292,8 @@
   [{:keys [animation orig-viewport dest-viewport] :as params}]
   (let [make-options
         (fn [fill]
-          #js {:duration (:duration animation)
-               :easing (name (:easing animation))
+          #js {:duration (ctse/play-duration (:duration animation) (:easing animation))
+               :easing (ctse/easing->css (:easing animation))
                :fill fill})
 
         ;; The origin has to stay hidden until it's removed, while the
@@ -321,8 +322,8 @@
   (.-progress ^js (.getComputedTiming ^js (.-effect ^js animation))))
 
 (defn- find-time
-  "The time when the animation has the given progress. All the easings grow, so
-  it can be found by halves."
+  "The time when the animation has the given progress. It grows until `duration`,
+  so it can be found by halves."
   [animation duration progress]
   (loop [start 0 end duration times 20]
     (let [middle (/ (+ start end) 2)]
@@ -364,12 +365,12 @@
                      (make-transition (assoc params :offset offset)))
 
         ;; An animation without effect marks the end, also when no layer moves
-        duration   (:duration animation)
-        clock      (animate-node dest-viewport #js [] #js {:duration duration
-                                                           :easing (name (:easing animation))})]
+        {:keys [duration easing]} animation
+        clock      (animate-node dest-viewport #js [] #js {:duration (ctse/play-duration duration easing)
+                                                           :easing (ctse/easing->css easing)})]
 
     (when (some? progress)
-      (let [time (find-time clock duration progress)]
+      (let [time (find-time clock (ctse/growing-time duration easing) (-> progress (max 0) (min 1)))]
         (doseq [animation (cons clock (:animations transition))]
           (set! (.-currentTime ^js animation) time))))
 

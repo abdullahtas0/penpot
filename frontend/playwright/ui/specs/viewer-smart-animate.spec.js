@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import { ViewerPage } from "../pages/ViewerPage";
 
 const fileId = "ce000000-0000-0000-0000-000000000001";
@@ -90,6 +91,101 @@ test("Smart animate moves a layer from one board to the other", async ({
   expect(last.x).toBeCloseTo(from.x + 240, 0);
   expect(last.y).toBeCloseTo(from.y + 140, 0);
   await expect(viewer.page).toHaveURL(/index=1/);
+});
+
+// The same file with another animation of one second that is a spring
+const openWithSpring = async (page, animation) => {
+  const viewer = new ViewerPage(page);
+  await viewer.setupLoggedInUser();
+  await viewer.setupFileWithSmartAnimate();
+  const file = await readFile(
+    "playwright/data/viewer/get-file-fragment-smart-animate.json",
+    "utf8",
+  );
+  const data = JSON.parse(file);
+  const objects = data["~:data"]["~:objects"];
+  const [interaction] = objects[`~u${start.card}`]["~#shape"]["~:interactions"];
+  interaction["~:animation"] = {
+    ...animation,
+    "~:duration": 1000,
+    "~:easing": { "~:type": "~:spring", "~:bounce": 0.3 },
+  };
+  await page.route(/get-file-fragment\?/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/transit+json",
+      body: JSON.stringify(data),
+    }),
+  );
+  await viewer.goToViewer({ fileId, pageId });
+  await expect(layer(viewer, start.card)).toBeVisible();
+  return viewer;
+};
+
+// Stop all the animations of the transition, that last the same, at one moment.
+// Returns how much of the way they did
+const holdSpring = async (page, time) => {
+  await page.waitForFunction(() => document.getAnimations().length > 1);
+  return page.evaluate((time) => {
+    const animations = document.getAnimations();
+    animations.forEach((animation) => {
+      animation.pause();
+      animation.currentTime = time;
+    });
+    return animations.map(
+      (animation) => animation.effect.getComputedTiming().progress,
+    );
+  }, time);
+};
+
+test("Smart animate with a spring goes past its place and comes back", async ({
+  page,
+}) => {
+  const viewer = await openWithSpring(page, {
+    "~:animation-type": "~:smart-animate",
+  });
+  const from = await place(viewer, start.card);
+  await layer(viewer, start.card).click();
+
+  await holdSpring(page, 500);
+  expect((await place(viewer, end.card)).x).toBeCloseTo(from.x + 236, 0);
+  await holdSpring(page, 800);
+  expect((await place(viewer, end.card)).x).toBeCloseTo(from.x + 249, 0);
+
+  await finishAnimations(viewer);
+  await expect(layer(viewer, start.card)).toBeHidden();
+  expect((await place(viewer, end.card)).x).toBeCloseTo(from.x + 240, 0);
+});
+
+test("Going back when a spring is past its place doesn't jump", async ({
+  page,
+}) => {
+  const viewer = await openWithSpring(page, {
+    "~:animation-type": "~:smart-animate",
+  });
+  const from = await place(viewer, start.card);
+  await layer(viewer, start.card).click();
+  await holdSpring(page, 800);
+  await layer(viewer, end.card).dispatchEvent("pointerdown");
+  await expect(viewer.page).toHaveURL(/index=0/);
+
+  await holdSpring(page, 0);
+  expect((await place(viewer, start.card)).x).toBeCloseTo(from.x + 240, 0);
+});
+
+test("A board that slides with a spring doesn't go past its place", async ({
+  page,
+}) => {
+  const viewer = await openWithSpring(page, {
+    "~:animation-type": "~:push",
+    "~:direction": "~:left",
+  });
+  await layer(viewer, start.card).click();
+  const middle = await holdSpring(page, 300);
+  expect(Math.max(...middle)).toBeGreaterThan(0.5);
+  const later = await holdSpring(page, 800);
+  expect(Math.max(...later)).toBeGreaterThan(0.9);
+  expect(Math.max(...later)).toBeLessThanOrEqual(1);
 });
 
 test("Smart animate resizes and fades the layers that change", async ({

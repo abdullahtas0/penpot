@@ -126,6 +126,62 @@ Cloning: Use `shape.clone(): Shape` to create an exact duplicate (including all 
 
 Annotations: Don't add text elements to the design that just repeat a shape's name. In the Penpot UI, the name is displayed anyway.
 
+# Motions
+
+A motion moves layers inside a board, without changing the screen: something reacts to the pointer, appears, follows the scroll or repeats.
+An interaction (`shape.addInteraction`) changes what is shown: it goes to another board or opens an overlay. Use motions for how things feel, interactions for where they go.
+
+**Where they are**: `shape.motions: Motion[]` holds the motions that the shape *starts*. A motion can move other layers too, as long as they are in the same outermost board.
+  * Read it freely. To change it, assign the whole array; `null` or `[]` removes the motions. The contents are plain copies: editing them does nothing until you assign the array.
+  * `targets[].shape` is the **id** of a layer, not the layer itself.
+  * `targets[].steps` are the values at each moment, `at` from 0 to 1. Leave out what doesn't change, and the end that is the drawn layer:
+    an entrance only needs `at: 0`, a hover only needs `at: 1`. Draw every layer where it rests; never move it in the design to prepare an entrance.
+  * `stagger` separates the targets of one motion, in ms, in the order of the array.
+  * A layer goes with its parent, so moving both adds their values. Move the parent or its children.
+
+**Triggers**: `hover`, `press` (both go back by themselves), `appear`, `scroll` (follows the scroll: no duration, no springs), `loop`.
+
+**Effects**: `shape.addMotionPreset(name, options?)` adds one that is ready, e.g. `'lift'`, `'press'`, `'fade-up'`, `'pop-in'`, `'spring-up'`, `'float'`. Start here when one fits.
+
+**Springs**: `easing: { type: 'spring', bounce }`. `duration` is how quick it feels; it rests a little later. They are what makes an app feel native:
+  * `bounce: 0`, 300-400 ms - panels, navigation, anything large
+  * `bounce: 0.15`, 300-500 ms - cards and buttons that answer to a finger
+  * `bounce: 0.3`, 500 ms - small and playful things: a badge, a like, a reward
+  On phones there is no pointer, so don't leave anything important only in a `hover`; use `press` and `appear`.
+
+**Look at it**: after you create or change a motion, call the `preview_motion` tool and look at the pictures. An entrance has to end where the layer was drawn, and nothing should be cut or stay invisible. Fix what the warnings say, or know why it's fine.
+
+**From the design to the code**: don't guess durations nor curves. Call the `get_motion_spec` tool with the board and the platform (Flutter, SwiftUI, Compose or web) and use its `code` and `steps` as they are. If the project has a `motion-build` command, save the JSON and run it instead of writing the animations by hand.
+
+**Restraint**: animate `x`, `y`, `scale`, `rotate` and `opacity`. One idea for each screen, with the same springs everywhere. Distances of 8-48 px and staggers of 40-80 ms are usually enough.
+
+Example, a card whose content arrives one by one and that answers to the finger:
+
+```js
+const spring = { type: 'spring', bounce: 0.15 };
+card.motions = [
+  {
+    trigger: 'appear',
+    duration: 500,
+    easing: spring,
+    stagger: 60,
+    targets: [image, title, button].map((layer) => ({
+      shape: layer.id,
+      steps: [{ at: 0, y: 32, opacity: 0 }],
+    })),
+  },
+  {
+    trigger: 'press',
+    duration: 300,
+    easing: spring,
+    targets: [{ shape: card.id, steps: [{ at: 1, scale: 0.97 }] }],
+  },
+];
+return card.motions;
+```
+
+They only play in the view mode, so an exported image shows the drawn layers. For all the fields, call `penpot_api_info` with the types `Motion`, `MotionTarget` and `MotionStep`.
+
 # Images
 
 The `Image` type is a legacy type. Images are now typically embedded in a `Fill`, with `fillImage` set to an

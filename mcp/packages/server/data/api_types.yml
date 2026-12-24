@@ -923,7 +923,9 @@ Penpot:
         The active page is the one all shape creation and structural operations
         (`createBoard`, `appendChild`, `insertChild`, property setters, etc.) act upon,
         so call this (and `await` it) after Context.createPage before adding
-        shapes to the newly created page. Requires `content:read` permission.
+        shapes to the newly created page. The promise resolves once the page is
+        active and, with the WebGL renderer, once its shapes and pending images
+        are ready to export. Requires `content:read` permission.
 
         Parameters
 
@@ -1267,10 +1269,14 @@ Board:
         removeRulerGuide(guide: RulerGuide): void;
         isVariantContainer(): boolean;
         getPluginData(key: string): string;
-        setPluginData(key: string, value: string): void;
+        setPluginData(key: string, value: string | null): void;
         getPluginDataKeys(): string[];
         getSharedPluginData(namespace: string, key: string): string;
-        setSharedPluginData(namespace: string, key: string, value: string): void;
+        setSharedPluginData(
+            namespace: string,
+            key: string,
+            value: string | null,
+        ): void;
         getSharedPluginDataKeys(namespace: string): string[];
         id: string;
         name: string;
@@ -1392,6 +1398,14 @@ Board:
         sendToBack(): void;
         sendBackward(): void;
         export(config: Export): Promise<Uint8Array<ArrayBufferLike>>;
+        get motions(): Motion[];
+        set motions(value: Motion[] | null): void;
+        addMotionPreset(
+            preset: MotionPreset,
+            options?: MotionPresetOptions,
+        ): Motion;
+        getMotionSpec(): MotionSpec | null;
+        exportMotion(options?: MotionExportOptions): Promise<MotionExport>;
         interactions: Interaction[];
         addInteraction(
             trigger: Trigger,
@@ -1412,7 +1426,7 @@ Board:
       + Board
         - VariantContainer
 
-    Referenced by: CloseOverlay, CommentThread, Context, ContextTypesUtils, Flow, NavigateTo, OpenOverlay, OverlayAction, Page, Penpot, RulerGuide, Shape, ToggleOverlay
+    Referenced by: AnimateTo, CloseOverlay, CommentThread, Context, ContextTypesUtils, Flow, NavigateTo, OpenOverlay, OverlayAction, Page, Penpot, RulerGuide, Shape, ToggleOverlay
   members:
     Properties:
       type: |-
@@ -1805,6 +1819,35 @@ Board:
         ```
 
         The interactions for the current shape.
+    Accessors:
+      motions: |-
+        * ```
+          get motions(): Motion[]
+          ```
+
+          The motions that this shape starts, as plain objects. To change them assign
+          the whole list, that is a single step to undo; `null` or an empty list removes
+          them.
+
+          Returns Motion[]
+
+          Example
+          ```
+          shape.motions = [{
+            trigger: 'appear',
+            duration: 500,
+            easing: { type: 'spring', bounce: 0.3 },
+            targets: [{ shape: shape.id, steps: [{ at: 0, y: 48, opacity: 0 }] }],
+          }];
+          ```
+        * ```
+          set motions(value: Motion[] | null): void
+          ```
+
+          Parameters
+          + value: Motion[] | null
+
+          Returns void
     Methods:
       appendChild: |-
         ```
@@ -1956,19 +1999,23 @@ Board:
         ```
       setPluginData: |-
         ```
-        setPluginData(key: string, value: string): void
+        setPluginData(key: string, value: string | null): void
         ```
 
         Sets the plugin-specific data for the given key.
+
+        Non-null writes require a non-empty key containing only ASCII letters,
+        digits, `.`, `_` or `-`. Existing keys remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -2019,10 +2066,14 @@ Board:
         ```
       setSharedPluginData: |-
         ```
-        setSharedPluginData(namespace: string, key: string, value: string): void
+        setSharedPluginData(namespace: string, key: string, value: string | null): void
         ```
 
         Sets the shared plugin-specific data for the given namespace and key.
+
+        Non-null writes require a non-empty namespace and key containing only ASCII
+        letters, digits, `.`, `_` or `-`. Existing names remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
@@ -2032,9 +2083,9 @@ Board:
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -2331,6 +2382,8 @@ Board:
         ```
 
         Generates an export from the current shape.
+        With the WebGL renderer, rejects when the shape's page is not the
+        open page. Rejects when the renderer returns an empty or invalid image.
 
         Parameters
 
@@ -2341,6 +2394,71 @@ Board:
         Example
         ```
         shape.export({ type: 'png', scale: 2 });
+        ```
+      addMotionPreset: |-
+        ```
+        addMotionPreset(preset: MotionPreset, options?: MotionPresetOptions): Motion
+        ```
+
+        Adds one of the effects of the editor to the shape.
+
+        Parameters
+
+        * preset: MotionPreset
+
+          the name of the effect
+        * options: MotionPresetOptions
+
+          what changes from the usual values of the effect
+
+        Returns Motion
+
+        the motion that was added
+
+        Example
+        ```
+        shape.addMotionPreset('pop-in', { delay: 100, bounce: 0.2 });
+        ```
+      getMotionSpec: |-
+        ```
+        getMotionSpec(): MotionSpec | null
+        ```
+
+        The motions of the shape and of everything inside it, with the animated
+        transitions to other boards, as plain data to write their code in other
+        platforms.
+
+        Returns MotionSpec | null
+
+        the data, or null if there is no motion
+
+        Example
+        ```
+        const spec = board.getMotionSpec();
+        ```
+      exportMotion: |-
+        ```
+        exportMotion(options?: MotionExportOptions): Promise<MotionExport>
+        ```
+
+        Takes pictures of a motion of the shape, as it plays in the preview, in one
+        image with a picture for each moment. The file is not changed.
+
+        Parameters
+
+        * options: MotionExportOptions
+
+          which motion and which moments
+
+        Returns Promise<MotionExport>
+
+        the image, where the layers are in each moment, and what looks wrong
+
+        Example
+        ```
+        const { image, frames, warnings } = await shape.exportMotion({
+          moments: [0, 100, 250, 400, 600],
+        });
         ```
       addInteraction: |-
         ```
@@ -2493,10 +2611,14 @@ VariantContainer:
         isVariantContainer(): boolean;
         variants: Variants | null;
         getPluginData(key: string): string;
-        setPluginData(key: string, value: string): void;
+        setPluginData(key: string, value: string | null): void;
         getPluginDataKeys(): string[];
         getSharedPluginData(namespace: string, key: string): string;
-        setSharedPluginData(namespace: string, key: string, value: string): void;
+        setSharedPluginData(
+            namespace: string,
+            key: string,
+            value: string | null,
+        ): void;
         getSharedPluginDataKeys(namespace: string): string[];
         id: string;
         name: string;
@@ -2618,6 +2740,14 @@ VariantContainer:
         sendToBack(): void;
         sendBackward(): void;
         export(config: Export): Promise<Uint8Array<ArrayBufferLike>>;
+        get motions(): Motion[];
+        set motions(value: Motion[] | null): void;
+        addMotionPreset(
+            preset: MotionPreset,
+            options?: MotionPresetOptions,
+        ): Motion;
+        getMotionSpec(): MotionSpec | null;
+        exportMotion(options?: MotionExportOptions): Promise<MotionExport>;
         interactions: Interaction[];
         addInteraction(
             trigger: Trigger,
@@ -3034,6 +3164,35 @@ VariantContainer:
         ```
 
         The interactions for the current shape.
+    Accessors:
+      motions: |-
+        * ```
+          get motions(): Motion[]
+          ```
+
+          The motions that this shape starts, as plain objects. To change them assign
+          the whole list, that is a single step to undo; `null` or an empty list removes
+          them.
+
+          Returns Motion[]
+
+          Example
+          ```
+          shape.motions = [{
+            trigger: 'appear',
+            duration: 500,
+            easing: { type: 'spring', bounce: 0.3 },
+            targets: [{ shape: shape.id, steps: [{ at: 0, y: 48, opacity: 0 }] }],
+          }];
+          ```
+        * ```
+          set motions(value: Motion[] | null): void
+          ```
+
+          Parameters
+          + value: Motion[] | null
+
+          Returns void
     Methods:
       appendChild: |-
         ```
@@ -3185,19 +3344,23 @@ VariantContainer:
         ```
       setPluginData: |-
         ```
-        setPluginData(key: string, value: string): void
+        setPluginData(key: string, value: string | null): void
         ```
 
         Sets the plugin-specific data for the given key.
+
+        Non-null writes require a non-empty key containing only ASCII letters,
+        digits, `.`, `_` or `-`. Existing keys remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -3248,10 +3411,14 @@ VariantContainer:
         ```
       setSharedPluginData: |-
         ```
-        setSharedPluginData(namespace: string, key: string, value: string): void
+        setSharedPluginData(namespace: string, key: string, value: string | null): void
         ```
 
         Sets the shared plugin-specific data for the given namespace and key.
+
+        Non-null writes require a non-empty namespace and key containing only ASCII
+        letters, digits, `.`, `_` or `-`. Existing names remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
@@ -3261,9 +3428,9 @@ VariantContainer:
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -3560,6 +3727,8 @@ VariantContainer:
         ```
 
         Generates an export from the current shape.
+        With the WebGL renderer, rejects when the shape's page is not the
+        open page. Rejects when the renderer returns an empty or invalid image.
 
         Parameters
 
@@ -3570,6 +3739,71 @@ VariantContainer:
         Example
         ```
         shape.export({ type: 'png', scale: 2 });
+        ```
+      addMotionPreset: |-
+        ```
+        addMotionPreset(preset: MotionPreset, options?: MotionPresetOptions): Motion
+        ```
+
+        Adds one of the effects of the editor to the shape.
+
+        Parameters
+
+        * preset: MotionPreset
+
+          the name of the effect
+        * options: MotionPresetOptions
+
+          what changes from the usual values of the effect
+
+        Returns Motion
+
+        the motion that was added
+
+        Example
+        ```
+        shape.addMotionPreset('pop-in', { delay: 100, bounce: 0.2 });
+        ```
+      getMotionSpec: |-
+        ```
+        getMotionSpec(): MotionSpec | null
+        ```
+
+        The motions of the shape and of everything inside it, with the animated
+        transitions to other boards, as plain data to write their code in other
+        platforms.
+
+        Returns MotionSpec | null
+
+        the data, or null if there is no motion
+
+        Example
+        ```
+        const spec = board.getMotionSpec();
+        ```
+      exportMotion: |-
+        ```
+        exportMotion(options?: MotionExportOptions): Promise<MotionExport>
+        ```
+
+        Takes pictures of a motion of the shape, as it plays in the preview, in one
+        image with a picture for each moment. The file is not changed.
+
+        Parameters
+
+        * options: MotionExportOptions
+
+          which motion and which moments
+
+        Returns Promise<MotionExport>
+
+        the image, where the layers are in each moment, and what looks wrong
+
+        Example
+        ```
+        const { image, frames, warnings } = await shape.exportMotion({
+          moments: [0, 100, 250, 400, 600],
+        });
         ```
       addInteraction: |-
         ```
@@ -3709,10 +3943,14 @@ Boolean:
         appendChild(child: Shape): void;
         insertChild(index: number, child: Shape): void;
         getPluginData(key: string): string;
-        setPluginData(key: string, value: string): void;
+        setPluginData(key: string, value: string | null): void;
         getPluginDataKeys(): string[];
         getSharedPluginData(namespace: string, key: string): string;
-        setSharedPluginData(namespace: string, key: string, value: string): void;
+        setSharedPluginData(
+            namespace: string,
+            key: string,
+            value: string | null,
+        ): void;
         getSharedPluginDataKeys(namespace: string): string[];
         id: string;
         name: string;
@@ -3834,6 +4072,14 @@ Boolean:
         sendToBack(): void;
         sendBackward(): void;
         export(config: Export): Promise<Uint8Array<ArrayBufferLike>>;
+        get motions(): Motion[];
+        set motions(value: Motion[] | null): void;
+        addMotionPreset(
+            preset: MotionPreset,
+            options?: MotionPresetOptions,
+        ): Motion;
+        getMotionSpec(): MotionSpec | null;
+        exportMotion(options?: MotionExportOptions): Promise<MotionExport>;
         interactions: Interaction[];
         addInteraction(
             trigger: Trigger,
@@ -4204,6 +4450,35 @@ Boolean:
         ```
 
         The interactions for the current shape.
+    Accessors:
+      motions: |-
+        * ```
+          get motions(): Motion[]
+          ```
+
+          The motions that this shape starts, as plain objects. To change them assign
+          the whole list, that is a single step to undo; `null` or an empty list removes
+          them.
+
+          Returns Motion[]
+
+          Example
+          ```
+          shape.motions = [{
+            trigger: 'appear',
+            duration: 500,
+            easing: { type: 'spring', bounce: 0.3 },
+            targets: [{ shape: shape.id, steps: [{ at: 0, y: 48, opacity: 0 }] }],
+          }];
+          ```
+        * ```
+          set motions(value: Motion[] | null): void
+          ```
+
+          Parameters
+          + value: Motion[] | null
+
+          Returns void
     Methods:
       toD: |-
         ```
@@ -4284,19 +4559,23 @@ Boolean:
         ```
       setPluginData: |-
         ```
-        setPluginData(key: string, value: string): void
+        setPluginData(key: string, value: string | null): void
         ```
 
         Sets the plugin-specific data for the given key.
+
+        Non-null writes require a non-empty key containing only ASCII letters,
+        digits, `.`, `_` or `-`. Existing keys remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -4347,10 +4626,14 @@ Boolean:
         ```
       setSharedPluginData: |-
         ```
-        setSharedPluginData(namespace: string, key: string, value: string): void
+        setSharedPluginData(namespace: string, key: string, value: string | null): void
         ```
 
         Sets the shared plugin-specific data for the given namespace and key.
+
+        Non-null writes require a non-empty namespace and key containing only ASCII
+        letters, digits, `.`, `_` or `-`. Existing names remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
@@ -4360,9 +4643,9 @@ Boolean:
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -4659,6 +4942,8 @@ Boolean:
         ```
 
         Generates an export from the current shape.
+        With the WebGL renderer, rejects when the shape's page is not the
+        open page. Rejects when the renderer returns an empty or invalid image.
 
         Parameters
 
@@ -4669,6 +4954,71 @@ Boolean:
         Example
         ```
         shape.export({ type: 'png', scale: 2 });
+        ```
+      addMotionPreset: |-
+        ```
+        addMotionPreset(preset: MotionPreset, options?: MotionPresetOptions): Motion
+        ```
+
+        Adds one of the effects of the editor to the shape.
+
+        Parameters
+
+        * preset: MotionPreset
+
+          the name of the effect
+        * options: MotionPresetOptions
+
+          what changes from the usual values of the effect
+
+        Returns Motion
+
+        the motion that was added
+
+        Example
+        ```
+        shape.addMotionPreset('pop-in', { delay: 100, bounce: 0.2 });
+        ```
+      getMotionSpec: |-
+        ```
+        getMotionSpec(): MotionSpec | null
+        ```
+
+        The motions of the shape and of everything inside it, with the animated
+        transitions to other boards, as plain data to write their code in other
+        platforms.
+
+        Returns MotionSpec | null
+
+        the data, or null if there is no motion
+
+        Example
+        ```
+        const spec = board.getMotionSpec();
+        ```
+      exportMotion: |-
+        ```
+        exportMotion(options?: MotionExportOptions): Promise<MotionExport>
+        ```
+
+        Takes pictures of a motion of the shape, as it plays in the preview, in one
+        image with a picture for each moment. The file is not changed.
+
+        Parameters
+
+        * options: MotionExportOptions
+
+          which motion and which moments
+
+        Returns Promise<MotionExport>
+
+        the image, where the layers are in each moment, and what looks wrong
+
+        Example
+        ```
+        const { image, frames, warnings } = await shape.exportMotion({
+          moments: [0, 100, 250, 400, 600],
+        });
         ```
       addInteraction: |-
         ```
@@ -6730,7 +7080,9 @@ Context:
         The active page is the one all shape creation and structural operations
         (`createBoard`, `appendChild`, `insertChild`, property setters, etc.) act upon,
         so call this (and `await` it) after Context.createPage before adding
-        shapes to the newly created page. Requires `content:read` permission.
+        shapes to the newly created page. The promise resolves once the page is
+        active and, with the WebGL renderer, once its shapes and pending images
+        are ready to export. Requires `content:read` permission.
 
         Parameters
 
@@ -7203,7 +7555,7 @@ Dissolve:
     interface Dissolve {
         type: "dissolve";
         duration: number;
-        easing?: "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out";
+        easing?: MotionEasing;
     }
     ```
 
@@ -7224,7 +7576,7 @@ Dissolve:
         Duration of the animation effect
       easing: |-
         ```
-        readonly easing?: "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out"
+        readonly easing?: MotionEasing
         ```
 
         Function that the dissolve effect will follow for the interpolation.
@@ -7242,10 +7594,14 @@ Ellipse:
         type: "ellipse";
         fills: Fill[];
         getPluginData(key: string): string;
-        setPluginData(key: string, value: string): void;
+        setPluginData(key: string, value: string | null): void;
         getPluginDataKeys(): string[];
         getSharedPluginData(namespace: string, key: string): string;
-        setSharedPluginData(namespace: string, key: string, value: string): void;
+        setSharedPluginData(
+            namespace: string,
+            key: string,
+            value: string | null,
+        ): void;
         getSharedPluginDataKeys(namespace: string): string[];
         id: string;
         name: string;
@@ -7367,6 +7723,14 @@ Ellipse:
         sendToBack(): void;
         sendBackward(): void;
         export(config: Export): Promise<Uint8Array<ArrayBufferLike>>;
+        get motions(): Motion[];
+        set motions(value: Motion[] | null): void;
+        addMotionPreset(
+            preset: MotionPreset,
+            options?: MotionPresetOptions,
+        ): Motion;
+        getMotionSpec(): MotionSpec | null;
+        exportMotion(options?: MotionExportOptions): Promise<MotionExport>;
         interactions: Interaction[];
         addInteraction(
             trigger: Trigger,
@@ -7709,6 +8073,35 @@ Ellipse:
         ```
 
         The interactions for the current shape.
+    Accessors:
+      motions: |-
+        * ```
+          get motions(): Motion[]
+          ```
+
+          The motions that this shape starts, as plain objects. To change them assign
+          the whole list, that is a single step to undo; `null` or an empty list removes
+          them.
+
+          Returns Motion[]
+
+          Example
+          ```
+          shape.motions = [{
+            trigger: 'appear',
+            duration: 500,
+            easing: { type: 'spring', bounce: 0.3 },
+            targets: [{ shape: shape.id, steps: [{ at: 0, y: 48, opacity: 0 }] }],
+          }];
+          ```
+        * ```
+          set motions(value: Motion[] | null): void
+          ```
+
+          Parameters
+          + value: Motion[] | null
+
+          Returns void
     Methods:
       getPluginData: |-
         ```
@@ -7734,19 +8127,23 @@ Ellipse:
         ```
       setPluginData: |-
         ```
-        setPluginData(key: string, value: string): void
+        setPluginData(key: string, value: string | null): void
         ```
 
         Sets the plugin-specific data for the given key.
+
+        Non-null writes require a non-empty key containing only ASCII letters,
+        digits, `.`, `_` or `-`. Existing keys remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -7797,10 +8194,14 @@ Ellipse:
         ```
       setSharedPluginData: |-
         ```
-        setSharedPluginData(namespace: string, key: string, value: string): void
+        setSharedPluginData(namespace: string, key: string, value: string | null): void
         ```
 
         Sets the shared plugin-specific data for the given namespace and key.
+
+        Non-null writes require a non-empty namespace and key containing only ASCII
+        letters, digits, `.`, `_` or `-`. Existing names remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
@@ -7810,9 +8211,9 @@ Ellipse:
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -8109,6 +8510,8 @@ Ellipse:
         ```
 
         Generates an export from the current shape.
+        With the WebGL renderer, rejects when the shape's page is not the
+        open page. Rejects when the renderer returns an empty or invalid image.
 
         Parameters
 
@@ -8119,6 +8522,71 @@ Ellipse:
         Example
         ```
         shape.export({ type: 'png', scale: 2 });
+        ```
+      addMotionPreset: |-
+        ```
+        addMotionPreset(preset: MotionPreset, options?: MotionPresetOptions): Motion
+        ```
+
+        Adds one of the effects of the editor to the shape.
+
+        Parameters
+
+        * preset: MotionPreset
+
+          the name of the effect
+        * options: MotionPresetOptions
+
+          what changes from the usual values of the effect
+
+        Returns Motion
+
+        the motion that was added
+
+        Example
+        ```
+        shape.addMotionPreset('pop-in', { delay: 100, bounce: 0.2 });
+        ```
+      getMotionSpec: |-
+        ```
+        getMotionSpec(): MotionSpec | null
+        ```
+
+        The motions of the shape and of everything inside it, with the animated
+        transitions to other boards, as plain data to write their code in other
+        platforms.
+
+        Returns MotionSpec | null
+
+        the data, or null if there is no motion
+
+        Example
+        ```
+        const spec = board.getMotionSpec();
+        ```
+      exportMotion: |-
+        ```
+        exportMotion(options?: MotionExportOptions): Promise<MotionExport>
+        ```
+
+        Takes pictures of a motion of the shape, as it plays in the preview, in one
+        image with a picture for each moment. The file is not changed.
+
+        Parameters
+
+        * options: MotionExportOptions
+
+          which motion and which moments
+
+        Returns Promise<MotionExport>
+
+        the image, where the layers are in each moment, and what looks wrong
+
+        Example
+        ```
+        const { image, frames, warnings } = await shape.exportMotion({
+          moments: [0, 100, 250, 400, 600],
+        });
         ```
       addInteraction: |-
         ```
@@ -8446,10 +8914,14 @@ File:
         saveVersion(label: string): Promise<FileVersion>;
         validate(): FileValidationError[];
         getPluginData(key: string): string;
-        setPluginData(key: string, value: string): void;
+        setPluginData(key: string, value: string | null): void;
         getPluginDataKeys(): string[];
         getSharedPluginData(namespace: string, key: string): string;
-        setSharedPluginData(namespace: string, key: string, value: string): void;
+        setSharedPluginData(
+            namespace: string,
+            key: string,
+            value: string | null,
+        ): void;
         getSharedPluginDataKeys(namespace: string): string[];
     }
     ```
@@ -8596,19 +9068,23 @@ File:
         ```
       setPluginData: |-
         ```
-        setPluginData(key: string, value: string): void
+        setPluginData(key: string, value: string | null): void
         ```
 
         Sets the plugin-specific data for the given key.
+
+        Non-null writes require a non-empty key containing only ASCII letters,
+        digits, `.`, `_` or `-`. Existing keys remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -8659,10 +9135,14 @@ File:
         ```
       setSharedPluginData: |-
         ```
-        setSharedPluginData(namespace: string, key: string, value: string): void
+        setSharedPluginData(namespace: string, key: string, value: string | null): void
         ```
 
         Sets the shared plugin-specific data for the given namespace and key.
+
+        Non-null writes require a non-empty namespace and key containing only ASCII
+        letters, digits, `.`, `_` or `-`. Existing names remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
@@ -8672,9 +9152,9 @@ File:
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -8844,7 +9324,7 @@ Fill:
     }
     ```
 
-    Referenced by: Board, Boolean, Ellipse, Group, Image, LibraryColor, Path, Rectangle, ShapeBase, SvgRaw, Text, TextRange, VariantContainer
+    Referenced by: Board, Boolean, Ellipse, Group, Image, LibraryColor, MotionLook, Path, Rectangle, ShapeBase, SvgRaw, Text, TextRange, VariantContainer
   members:
     Properties:
       fillColor: |-
@@ -9970,10 +10450,14 @@ Group:
         makeMask(): void;
         removeMask(): void;
         getPluginData(key: string): string;
-        setPluginData(key: string, value: string): void;
+        setPluginData(key: string, value: string | null): void;
         getPluginDataKeys(): string[];
         getSharedPluginData(namespace: string, key: string): string;
-        setSharedPluginData(namespace: string, key: string, value: string): void;
+        setSharedPluginData(
+            namespace: string,
+            key: string,
+            value: string | null,
+        ): void;
         getSharedPluginDataKeys(namespace: string): string[];
         id: string;
         name: string;
@@ -10097,6 +10581,14 @@ Group:
         sendToBack(): void;
         sendBackward(): void;
         export(config: Export): Promise<Uint8Array<ArrayBufferLike>>;
+        get motions(): Motion[];
+        set motions(value: Motion[] | null): void;
+        addMotionPreset(
+            preset: MotionPreset,
+            options?: MotionPresetOptions,
+        ): Motion;
+        getMotionSpec(): MotionSpec | null;
+        exportMotion(options?: MotionExportOptions): Promise<MotionExport>;
         interactions: Interaction[];
         addInteraction(
             trigger: Trigger,
@@ -10443,6 +10935,35 @@ Group:
         ```
 
         The interactions for the current shape.
+    Accessors:
+      motions: |-
+        * ```
+          get motions(): Motion[]
+          ```
+
+          The motions that this shape starts, as plain objects. To change them assign
+          the whole list, that is a single step to undo; `null` or an empty list removes
+          them.
+
+          Returns Motion[]
+
+          Example
+          ```
+          shape.motions = [{
+            trigger: 'appear',
+            duration: 500,
+            easing: { type: 'spring', bounce: 0.3 },
+            targets: [{ shape: shape.id, steps: [{ at: 0, y: 48, opacity: 0 }] }],
+          }];
+          ```
+        * ```
+          set motions(value: Motion[] | null): void
+          ```
+
+          Parameters
+          + value: Motion[] | null
+
+          Returns void
     Methods:
       appendChild: |-
         ```
@@ -10534,19 +11055,23 @@ Group:
         ```
       setPluginData: |-
         ```
-        setPluginData(key: string, value: string): void
+        setPluginData(key: string, value: string | null): void
         ```
 
         Sets the plugin-specific data for the given key.
+
+        Non-null writes require a non-empty key containing only ASCII letters,
+        digits, `.`, `_` or `-`. Existing keys remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -10597,10 +11122,14 @@ Group:
         ```
       setSharedPluginData: |-
         ```
-        setSharedPluginData(namespace: string, key: string, value: string): void
+        setSharedPluginData(namespace: string, key: string, value: string | null): void
         ```
 
         Sets the shared plugin-specific data for the given namespace and key.
+
+        Non-null writes require a non-empty namespace and key containing only ASCII
+        letters, digits, `.`, `_` or `-`. Existing names remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
@@ -10610,9 +11139,9 @@ Group:
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -10909,6 +11438,8 @@ Group:
         ```
 
         Generates an export from the current shape.
+        With the WebGL renderer, rejects when the shape's page is not the
+        open page. Rejects when the renderer returns an empty or invalid image.
 
         Parameters
 
@@ -10919,6 +11450,71 @@ Group:
         Example
         ```
         shape.export({ type: 'png', scale: 2 });
+        ```
+      addMotionPreset: |-
+        ```
+        addMotionPreset(preset: MotionPreset, options?: MotionPresetOptions): Motion
+        ```
+
+        Adds one of the effects of the editor to the shape.
+
+        Parameters
+
+        * preset: MotionPreset
+
+          the name of the effect
+        * options: MotionPresetOptions
+
+          what changes from the usual values of the effect
+
+        Returns Motion
+
+        the motion that was added
+
+        Example
+        ```
+        shape.addMotionPreset('pop-in', { delay: 100, bounce: 0.2 });
+        ```
+      getMotionSpec: |-
+        ```
+        getMotionSpec(): MotionSpec | null
+        ```
+
+        The motions of the shape and of everything inside it, with the animated
+        transitions to other boards, as plain data to write their code in other
+        platforms.
+
+        Returns MotionSpec | null
+
+        the data, or null if there is no motion
+
+        Example
+        ```
+        const spec = board.getMotionSpec();
+        ```
+      exportMotion: |-
+        ```
+        exportMotion(options?: MotionExportOptions): Promise<MotionExport>
+        ```
+
+        Takes pictures of a motion of the shape, as it plays in the preview, in one
+        image with a picture for each moment. The file is not changed.
+
+        Parameters
+
+        * options: MotionExportOptions
+
+          which motion and which moments
+
+        Returns Promise<MotionExport>
+
+        the image, where the layers are in each moment, and what looks wrong
+
+        Example
+        ```
+        const { image, frames, warnings } = await shape.exportMotion({
+          moments: [0, 100, 250, 400, 600],
+        });
         ```
       addInteraction: |-
         ```
@@ -11308,10 +11904,14 @@ Image:
         type: "image";
         fills: Fill[];
         getPluginData(key: string): string;
-        setPluginData(key: string, value: string): void;
+        setPluginData(key: string, value: string | null): void;
         getPluginDataKeys(): string[];
         getSharedPluginData(namespace: string, key: string): string;
-        setSharedPluginData(namespace: string, key: string, value: string): void;
+        setSharedPluginData(
+            namespace: string,
+            key: string,
+            value: string | null,
+        ): void;
         getSharedPluginDataKeys(namespace: string): string[];
         id: string;
         name: string;
@@ -11433,6 +12033,14 @@ Image:
         sendToBack(): void;
         sendBackward(): void;
         export(config: Export): Promise<Uint8Array<ArrayBufferLike>>;
+        get motions(): Motion[];
+        set motions(value: Motion[] | null): void;
+        addMotionPreset(
+            preset: MotionPreset,
+            options?: MotionPresetOptions,
+        ): Motion;
+        getMotionSpec(): MotionSpec | null;
+        exportMotion(options?: MotionExportOptions): Promise<MotionExport>;
         interactions: Interaction[];
         addInteraction(
             trigger: Trigger,
@@ -11775,6 +12383,35 @@ Image:
         ```
 
         The interactions for the current shape.
+    Accessors:
+      motions: |-
+        * ```
+          get motions(): Motion[]
+          ```
+
+          The motions that this shape starts, as plain objects. To change them assign
+          the whole list, that is a single step to undo; `null` or an empty list removes
+          them.
+
+          Returns Motion[]
+
+          Example
+          ```
+          shape.motions = [{
+            trigger: 'appear',
+            duration: 500,
+            easing: { type: 'spring', bounce: 0.3 },
+            targets: [{ shape: shape.id, steps: [{ at: 0, y: 48, opacity: 0 }] }],
+          }];
+          ```
+        * ```
+          set motions(value: Motion[] | null): void
+          ```
+
+          Parameters
+          + value: Motion[] | null
+
+          Returns void
     Methods:
       getPluginData: |-
         ```
@@ -11800,19 +12437,23 @@ Image:
         ```
       setPluginData: |-
         ```
-        setPluginData(key: string, value: string): void
+        setPluginData(key: string, value: string | null): void
         ```
 
         Sets the plugin-specific data for the given key.
+
+        Non-null writes require a non-empty key containing only ASCII letters,
+        digits, `.`, `_` or `-`. Existing keys remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -11863,10 +12504,14 @@ Image:
         ```
       setSharedPluginData: |-
         ```
-        setSharedPluginData(namespace: string, key: string, value: string): void
+        setSharedPluginData(namespace: string, key: string, value: string | null): void
         ```
 
         Sets the shared plugin-specific data for the given namespace and key.
+
+        Non-null writes require a non-empty namespace and key containing only ASCII
+        letters, digits, `.`, `_` or `-`. Existing names remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
@@ -11876,9 +12521,9 @@ Image:
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -12175,6 +12820,8 @@ Image:
         ```
 
         Generates an export from the current shape.
+        With the WebGL renderer, rejects when the shape's page is not the
+        open page. Rejects when the renderer returns an empty or invalid image.
 
         Parameters
 
@@ -12185,6 +12832,71 @@ Image:
         Example
         ```
         shape.export({ type: 'png', scale: 2 });
+        ```
+      addMotionPreset: |-
+        ```
+        addMotionPreset(preset: MotionPreset, options?: MotionPresetOptions): Motion
+        ```
+
+        Adds one of the effects of the editor to the shape.
+
+        Parameters
+
+        * preset: MotionPreset
+
+          the name of the effect
+        * options: MotionPresetOptions
+
+          what changes from the usual values of the effect
+
+        Returns Motion
+
+        the motion that was added
+
+        Example
+        ```
+        shape.addMotionPreset('pop-in', { delay: 100, bounce: 0.2 });
+        ```
+      getMotionSpec: |-
+        ```
+        getMotionSpec(): MotionSpec | null
+        ```
+
+        The motions of the shape and of everything inside it, with the animated
+        transitions to other boards, as plain data to write their code in other
+        platforms.
+
+        Returns MotionSpec | null
+
+        the data, or null if there is no motion
+
+        Example
+        ```
+        const spec = board.getMotionSpec();
+        ```
+      exportMotion: |-
+        ```
+        exportMotion(options?: MotionExportOptions): Promise<MotionExport>
+        ```
+
+        Takes pictures of a motion of the shape, as it plays in the preview, in one
+        image with a picture for each moment. The file is not changed.
+
+        Parameters
+
+        * options: MotionExportOptions
+
+          which motion and which moments
+
+        Returns Promise<MotionExport>
+
+        the image, where the layers are in each moment, and what looks wrong
+
+        Example
+        ```
+        const { image, frames, warnings } = await shape.exportMotion({
+          moments: [0, 100, 250, 400, 600],
+        });
         ```
       addInteraction: |-
         ```
@@ -12357,6 +13069,808 @@ Interaction:
         Removes the interaction
 
         Returns void
+MotionSpring:
+  overview: |-
+    Interface MotionSpring
+    ======================
+
+    A spring. It gets close to the end in the duration of the motion, and it can go
+    past the end before it rests.
+
+    ```
+    interface MotionSpring {
+        type: "spring";
+        bounce: number;
+    }
+    ```
+
+    Referenced by: MotionEasing
+  members:
+    Properties:
+      type: |-
+        ```
+        type: "spring"
+        ```
+
+        Type of the curve.
+      bounce: |-
+        ```
+        bounce: number
+        ```
+
+        How much it goes past the end, from `0` (nothing) to `0.5`. `0.15` is a quick
+        answer and `0.3` is playful.
+MotionStep:
+  overview: |-
+    Interface MotionStep
+    ====================
+
+    The values of a layer in one moment of a motion. What is left out is the same as
+    in the drawn layer.
+
+    ```
+    interface MotionStep {
+        at: number;
+        x?: number;
+        y?: number;
+        scale?: number;
+        rotate?: number;
+        opacity?: number;
+    }
+    ```
+
+    Referenced by: MotionSpecItem, MotionTarget
+  members:
+    Properties:
+      at: |-
+        ```
+        at: number
+        ```
+
+        The moment, from `0` (start) to `1` (end). The steps are sorted by it.
+      x: |-
+        ```
+        x?: number
+        ```
+
+        Horizontal distance in pixels from the place where the layer was drawn.
+      y: |-
+        ```
+        y?: number
+        ```
+
+        Vertical distance in pixels from the place where the layer was drawn.
+      scale: |-
+        ```
+        scale?: number
+        ```
+
+        Scale, where `1` is the drawn size.
+      rotate: |-
+        ```
+        rotate?: number
+        ```
+
+        Rotation in degrees, added to the one of the layer.
+      opacity: |-
+        ```
+        opacity?: number
+        ```
+
+        Opacity from `0` to `1`, multiplied by the one of the layer.
+MotionLook:
+  overview: |-
+    Interface MotionLook
+    ====================
+
+    How a layer is painted while a `hover` or `press` motion is active. The texts
+    only change their fills.
+
+    ```
+    interface MotionLook {
+        fills?: Fill[];
+        strokes?: Stroke[];
+        shadow?: Shadow[];
+        r1?: number;
+        r2?: number;
+        r3?: number;
+        r4?: number;
+    }
+    ```
+
+    Referenced by: MotionTarget
+  members:
+    Properties:
+      fills: |-
+        ```
+        fills?: Fill[]
+        ```
+
+        The fills, without images and without colors of a library.
+      strokes: |-
+        ```
+        strokes?: Stroke[]
+        ```
+
+        The strokes.
+      shadow: |-
+        ```
+        shadow?: Shadow[]
+        ```
+
+        The shadows.
+      r1: |-
+        ```
+        r1?: number
+        ```
+
+        Radius of the top left corner.
+      r2: |-
+        ```
+        r2?: number
+        ```
+
+        Radius of the top right corner.
+      r3: |-
+        ```
+        r3?: number
+        ```
+
+        Radius of the bottom right corner.
+      r4: |-
+        ```
+        r4?: number
+        ```
+
+        Radius of the bottom left corner.
+MotionSplit:
+  overview: |-
+    Interface MotionSplit
+    =====================
+
+    Moves the words or the letters of a text one by one.
+
+    ```
+    interface MotionSplit {
+        by: "word" | "letter";
+        each: number;
+    }
+    ```
+
+    Referenced by: MotionTarget
+  members:
+    Properties:
+      by: |-
+        ```
+        by: "word" | "letter"
+        ```
+
+        The pieces of the text.
+      each: |-
+        ```
+        each: number
+        ```
+
+        Milliseconds between a piece and the next one.
+MotionMarquee:
+  overview: |-
+    Interface MotionMarquee
+    =======================
+
+    Moves the content of a board without end.
+
+    ```
+    interface MotionMarquee {
+        direction: "left" | "right" | "up" | "down";
+        speed: number;
+        gap: number;
+        hoverSpeed: number;
+    }
+    ```
+
+    Referenced by: Motion
+  members:
+    Properties:
+      direction: |-
+        ```
+        direction: "left" | "right" | "up" | "down"
+        ```
+
+        Where the content goes.
+      speed: |-
+        ```
+        speed: number
+        ```
+
+        Pixels per second, from `1` to `5000`.
+      gap: |-
+        ```
+        gap: number
+        ```
+
+        Pixels between the end of the content and its next copy.
+      hoverSpeed: |-
+        ```
+        hoverSpeed: number
+        ```
+
+        What multiplies the speed while the pointer is over the board, from `0`
+        (stopped) to `1`.
+MotionTarget:
+  overview: |-
+    Interface MotionTarget
+    ======================
+
+    A layer that a motion moves.
+
+    ```
+    interface MotionTarget {
+        shape: string;
+        steps: MotionStep[];
+        look?: MotionLook;
+        split?: MotionSplit;
+    }
+    ```
+
+    Referenced by: Motion
+  members:
+    Properties:
+      shape: |-
+        ```
+        shape: string
+        ```
+
+        The id of the layer. It has to be in the same outermost board as the layer
+        that has the motion.
+      steps: |-
+        ```
+        steps: MotionStep[]
+        ```
+
+        From 1 to 16 steps. Without a step at `0` or at `1`, that end is the drawn
+        layer.
+      look: |-
+        ```
+        look?: MotionLook
+        ```
+
+        How the layer is painted. Only for `hover` and `press`.
+      split: |-
+        ```
+        split?: MotionSplit
+        ```
+
+        Divides a text. Only for `appear`.
+Motion:
+  overview: |-
+    Interface Motion
+    ================
+
+    A movement that plays inside of a board, without changing to another one. The
+    layer that has it is the one that starts it.
+
+    ```
+    interface Motion {
+        id?: string;
+        trigger: "scroll" | "press" | "hover" | "appear" | "loop";
+        duration?: number;
+        delay?: number;
+        easing?: MotionEasing;
+        tokens?: { duration?: string; easing?: string };
+        origin?: "center" | "left" | "right" | "top" | "bottom";
+        stagger?: number;
+        amount?: number;
+        repeat?: "once" | "every-time";
+        range?: [number, number];
+        direction?: "normal" | "alternate";
+        marquee?: MotionMarquee;
+        targets: MotionTarget[];
+    }
+    ```
+
+    Referenced by: Board, Boolean, Ellipse, Group, Image, Path, Rectangle, ShapeBase, SvgRaw, Text, VariantContainer
+  members:
+    Properties:
+      id: |-
+        ```
+        id?: string
+        ```
+
+        The id of the motion. A new one is created when it's left out.
+      trigger: |-
+        ```
+        trigger: "scroll" | "press" | "hover" | "appear" | "loop"
+        ```
+
+        What starts the motion:
+
+        * 'hover': the pointer is over the layer. It goes back when it leaves.
+        * 'press': the layer is pressed. It goes back when it's released.
+        * 'appear': the layer becomes visible.
+        * 'scroll': it follows the scroll, so it has no time.
+        * 'loop': it repeats without end.
+      duration: |-
+        ```
+        duration?: number
+        ```
+
+        Milliseconds, from `0` to `60000`. It has a usual value for each trigger.
+      delay: |-
+        ```
+        delay?: number
+        ```
+
+        Milliseconds before it starts. Defaults to `0`.
+      easing: |-
+        ```
+        easing?: MotionEasing
+        ```
+
+        The curve. It has a usual one for each trigger. A `scroll` can't have a
+        spring.
+      tokens: |-
+        ```
+        tokens?: { duration?: string; easing?: string }
+        ```
+
+        The names of the tokens where the duration and the curve come from. The motion
+        keeps the values too.
+      origin: |-
+        ```
+        origin?: "center" | "left" | "right" | "top" | "bottom"
+        ```
+
+        The point that stays when it scales or rotates. Defaults to `center`.
+      stagger: |-
+        ```
+        stagger?: number
+        ```
+
+        Milliseconds between a target and the next one.
+      amount: |-
+        ```
+        amount?: number
+        ```
+
+        Part of the layer that has to be visible to start, from `0` to `1`. Only for
+        `appear`.
+      repeat: |-
+        ```
+        repeat?: "once" | "every-time"
+        ```
+
+        If it plays again each time that the layer appears. Only for `appear`.
+      range: |-
+        ```
+        range?: [number, number]
+        ```
+
+        Part of the way of the layer through the screen where the scroll moves it, as
+        its start and its end from `0` to `1`. Only for `scroll`.
+      direction: |-
+        ```
+        direction?: "normal" | "alternate"
+        ```
+
+        If each turn starts again or goes back. Only for `loop`.
+      marquee: |-
+        ```
+        marquee?: MotionMarquee
+        ```
+
+        Moves the content of the board without end. Only for a `loop` with one target.
+      targets: |-
+        ```
+        targets: MotionTarget[]
+        ```
+
+        From 1 to 64 layers.
+MotionSpecItem:
+  overview: |-
+    Interface MotionSpecItem
+    ========================
+
+    A motion as data for other platforms.
+
+    ```
+    interface MotionSpecItem {
+        id: string;
+        name: string;
+        ownerId: string;
+        owner: string;
+        trigger: "scroll" | "press" | "hover" | "appear" | "loop";
+        duration: number;
+        delay: number;
+        stagger?: number;
+        easing: MotionEasing;
+        tokens?: { duration?: string; easing?: string };
+        origin: string;
+        amount?: number;
+        repeat?: string;
+        range?: [number, number];
+        direction?: string;
+        targets: { id: string; layer: string; steps: MotionStep[] }[];
+        unsupported?: {
+            id: string;
+            layer: string;
+            feature: "marquee" | "split" | "look";
+        }[];
+    }
+    ```
+
+    Referenced by: MotionSpec
+  members:
+    Properties:
+      id: |-
+        ```
+        id: string
+        ```
+      name: |-
+        ```
+        name: string
+        ```
+
+        The name of the owner and what starts the motion.
+      ownerId: |-
+        ```
+        ownerId: string
+        ```
+      owner: |-
+        ```
+        owner: string
+        ```
+      trigger: |-
+        ```
+        trigger: "scroll" | "press" | "hover" | "appear" | "loop"
+        ```
+      duration: |-
+        ```
+        duration: number
+        ```
+      delay: |-
+        ```
+        delay: number
+        ```
+      stagger: |-
+        ```
+        stagger?: number
+        ```
+      easing: |-
+        ```
+        easing: MotionEasing
+        ```
+      tokens: |-
+        ```
+        tokens?: { duration?: string; easing?: string }
+        ```
+
+        The names of the tokens where the values come from.
+      origin: |-
+        ```
+        origin: string
+        ```
+      amount: |-
+        ```
+        amount?: number
+        ```
+      repeat: |-
+        ```
+        repeat?: string
+        ```
+      range: |-
+        ```
+        range?: [number, number]
+        ```
+      direction: |-
+        ```
+        direction?: string
+        ```
+      targets: |-
+        ```
+        targets: { id: string; layer: string; steps: MotionStep[] }[]
+        ```
+      unsupported: |-
+        ```
+        unsupported?: {
+            id: string;
+            layer: string;
+            feature: "marquee" | "split" | "look";
+        }[]
+        ```
+
+        What has to be written by hand in the other platforms.
+MotionSpecTransition:
+  overview: |-
+    Interface MotionSpecTransition
+    ==============================
+
+    A smart animate transition as data for other platforms.
+
+    ```
+    interface MotionSpecTransition {
+        fromId: string;
+        from: string;
+        toId: string;
+        to: string;
+        triggerId: string;
+        trigger: string;
+        duration: number;
+        easing: MotionEasing;
+        shared: string[];
+        sharedIds: [string, string][];
+    }
+    ```
+
+    Referenced by: MotionSpec
+  members:
+    Properties:
+      fromId: |-
+        ```
+        fromId: string
+        ```
+      from: |-
+        ```
+        from: string
+        ```
+      toId: |-
+        ```
+        toId: string
+        ```
+      to: |-
+        ```
+        to: string
+        ```
+      triggerId: |-
+        ```
+        triggerId: string
+        ```
+      trigger: |-
+        ```
+        trigger: string
+        ```
+      duration: |-
+        ```
+        duration: number
+        ```
+      easing: |-
+        ```
+        easing: MotionEasing
+        ```
+      shared: |-
+        ```
+        shared: string[]
+        ```
+
+        The names of the layers that go from one board to the other.
+      sharedIds: |-
+        ```
+        sharedIds: [string, string][]
+        ```
+
+        The ids of those layers in each board.
+MotionSpec:
+  overview: |-
+    Interface MotionSpec
+    ====================
+
+    All the movement of a design as data.
+
+    ```
+    interface MotionSpec {
+        version: number;
+        motions: MotionSpecItem[];
+        transitions: MotionSpecTransition[];
+    }
+    ```
+
+    Referenced by: Board, Boolean, Ellipse, Group, Image, Path, Rectangle, ShapeBase, SvgRaw, Text, VariantContainer
+  members:
+    Properties:
+      version: |-
+        ```
+        version: number
+        ```
+      motions: |-
+        ```
+        motions: MotionSpecItem[]
+        ```
+      transitions: |-
+        ```
+        transitions: MotionSpecTransition[]
+        ```
+MotionExportOptions:
+  overview: |-
+    Interface MotionExportOptions
+    =============================
+
+    What `shape.exportMotion` takes pictures of.
+
+    ```
+    interface MotionExportOptions {
+        motionId?: string;
+        moments?: number[];
+        reducedMotion?: boolean;
+    }
+    ```
+
+    Referenced by: Board, Boolean, Ellipse, Group, Image, Path, Rectangle, ShapeBase, SvgRaw, Text, VariantContainer
+  members:
+    Properties:
+      motionId: |-
+        ```
+        motionId?: string
+        ```
+
+        The id of the motion. Without it, the first one of the shape.
+      moments: |-
+        ```
+        moments?: number[]
+        ```
+
+        From 1 to 8 moments, in milliseconds. The ones of a `scroll` are the part of
+        the way, from 0 to 1. Without them, some along the whole motion.
+      reducedMotion: |-
+        ```
+        reducedMotion?: boolean
+        ```
+
+        Show what sees somebody who asked their system for less motion.
+MotionFrameLayer:
+  overview: |-
+    Interface MotionFrameLayer
+    ==========================
+
+    Where a layer is in a moment of a motion. It doesn't have the values of a text
+    that is divided nor of a marquee, that are not only in one place.
+
+    ```
+    interface MotionFrameLayer {
+        id: string;
+        layer: string;
+        x?: number;
+        y?: number;
+        scale?: number;
+        rotate?: number;
+        opacity?: number;
+    }
+    ```
+
+    Referenced by: MotionExport
+  members:
+    Properties:
+      id: |-
+        ```
+        id: string
+        ```
+
+        The id of the layer.
+      layer: |-
+        ```
+        layer: string
+        ```
+
+        The name of the layer.
+      x: |-
+        ```
+        x?: number
+        ```
+      y: |-
+        ```
+        y?: number
+        ```
+      scale: |-
+        ```
+        scale?: number
+        ```
+      rotate: |-
+        ```
+        rotate?: number
+        ```
+      opacity: |-
+        ```
+        opacity?: number
+        ```
+MotionExport:
+  overview: |-
+    Interface MotionExport
+    ======================
+
+    The pictures of a motion.
+
+    ```
+    interface MotionExport {
+        image: Uint8Array;
+        trigger: "scroll" | "press" | "hover" | "appear" | "loop";
+        duration: number;
+        frames: { at: number; layers: MotionFrameLayer[] }[];
+        warnings: string[];
+    }
+    ```
+
+    Referenced by: Board, Boolean, Ellipse, Group, Image, Path, Rectangle, ShapeBase, SvgRaw, Text, VariantContainer
+  members:
+    Properties:
+      image: |-
+        ```
+        image: Uint8Array
+        ```
+
+        A png with all the pictures, in the order of the moments.
+      trigger: |-
+        ```
+        trigger: "scroll" | "press" | "hover" | "appear" | "loop"
+        ```
+
+        What starts the motion.
+      duration: |-
+        ```
+        duration: number
+        ```
+
+        The milliseconds until all the layers are still, that for a spring are more
+        than its `duration`.
+      frames: |-
+        ```
+        frames: { at: number; layers: MotionFrameLayer[] }[]
+        ```
+
+        Where the layers are in each moment.
+      warnings: |-
+        ```
+        warnings: string[]
+        ```
+
+        What looks wrong, to be read by people.
+MotionPresetOptions:
+  overview: |-
+    Interface MotionPresetOptions
+    =============================
+
+    What can be changed in an effect when it's added.
+
+    ```
+    interface MotionPresetOptions {
+        duration?: number;
+        delay?: number;
+        stagger?: number;
+        easing?: MotionEasing;
+        bounce?: number;
+    }
+    ```
+
+    Referenced by: Board, Boolean, Ellipse, Group, Image, Path, Rectangle, ShapeBase, SvgRaw, Text, VariantContainer
+  members:
+    Properties:
+      duration: |-
+        ```
+        duration?: number
+        ```
+
+        Milliseconds, from `0` to `60000`.
+      delay: |-
+        ```
+        delay?: number
+        ```
+
+        Milliseconds before it starts.
+      stagger: |-
+        ```
+        stagger?: number
+        ```
+
+        Milliseconds between a target and the next one.
+      easing: |-
+        ```
+        easing?: MotionEasing
+        ```
+
+        The curve.
+      bounce: |-
+        ```
+        bounce?: number
+        ```
+
+        Uses a spring with this bounce, from `0` to `0.5`, instead of `easing`.
 LayoutCellProperties:
   overview: |-
     Interface LayoutCellProperties
@@ -12597,10 +14111,14 @@ Library:
         createTypography(): LibraryTypography;
         createComponent(shapes: Shape[]): LibraryComponent;
         getPluginData(key: string): string;
-        setPluginData(key: string, value: string): void;
+        setPluginData(key: string, value: string | null): void;
         getPluginDataKeys(): string[];
         getSharedPluginData(namespace: string, key: string): string;
-        setSharedPluginData(namespace: string, key: string, value: string): void;
+        setSharedPluginData(
+            namespace: string,
+            key: string,
+            value: string | null,
+        ): void;
         getSharedPluginDataKeys(namespace: string): string[];
     }
     ```
@@ -12745,19 +14263,23 @@ Library:
         ```
       setPluginData: |-
         ```
-        setPluginData(key: string, value: string): void
+        setPluginData(key: string, value: string | null): void
         ```
 
         Sets the plugin-specific data for the given key.
+
+        Non-null writes require a non-empty key containing only ASCII letters,
+        digits, `.`, `_` or `-`. Existing keys remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -12808,10 +14330,14 @@ Library:
         ```
       setSharedPluginData: |-
         ```
-        setSharedPluginData(namespace: string, key: string, value: string): void
+        setSharedPluginData(namespace: string, key: string, value: string | null): void
         ```
 
         Sets the shared plugin-specific data for the given namespace and key.
+
+        Non-null writes require a non-empty namespace and key containing only ASCII
+        letters, digits, `.`, `_` or `-`. Existing names remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
@@ -12821,9 +14347,9 @@ Library:
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -12874,10 +14400,14 @@ LibraryColor:
         name: string;
         path: string;
         getPluginData(key: string): string;
-        setPluginData(key: string, value: string): void;
+        setPluginData(key: string, value: string | null): void;
         getPluginDataKeys(): string[];
         getSharedPluginData(namespace: string, key: string): string;
-        setSharedPluginData(namespace: string, key: string, value: string): void;
+        setSharedPluginData(
+            namespace: string,
+            key: string,
+            value: string | null,
+        ): void;
         getSharedPluginDataKeys(namespace: string): string[];
     }
     ```
@@ -12993,19 +14523,23 @@ LibraryColor:
         ```
       setPluginData: |-
         ```
-        setPluginData(key: string, value: string): void
+        setPluginData(key: string, value: string | null): void
         ```
 
         Sets the plugin-specific data for the given key.
+
+        Non-null writes require a non-empty key containing only ASCII letters,
+        digits, `.`, `_` or `-`. Existing keys remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -13056,10 +14590,14 @@ LibraryColor:
         ```
       setSharedPluginData: |-
         ```
-        setSharedPluginData(namespace: string, key: string, value: string): void
+        setSharedPluginData(namespace: string, key: string, value: string | null): void
         ```
 
         Sets the shared plugin-specific data for the given namespace and key.
+
+        Non-null writes require a non-empty namespace and key containing only ASCII
+        letters, digits, `.`, `_` or `-`. Existing names remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
@@ -13069,9 +14607,9 @@ LibraryColor:
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -13124,10 +14662,14 @@ LibraryComponent:
         name: string;
         path: string;
         getPluginData(key: string): string;
-        setPluginData(key: string, value: string): void;
+        setPluginData(key: string, value: string | null): void;
         getPluginDataKeys(): string[];
         getSharedPluginData(namespace: string, key: string): string;
-        setSharedPluginData(namespace: string, key: string, value: string): void;
+        setSharedPluginData(
+            namespace: string,
+            key: string,
+            value: string | null,
+        ): void;
         getSharedPluginDataKeys(namespace: string): string[];
     }
     ```
@@ -13277,19 +14819,23 @@ LibraryComponent:
         ```
       setPluginData: |-
         ```
-        setPluginData(key: string, value: string): void
+        setPluginData(key: string, value: string | null): void
         ```
 
         Sets the plugin-specific data for the given key.
+
+        Non-null writes require a non-empty key containing only ASCII letters,
+        digits, `.`, `_` or `-`. Existing keys remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -13340,10 +14886,14 @@ LibraryComponent:
         ```
       setSharedPluginData: |-
         ```
-        setSharedPluginData(namespace: string, key: string, value: string): void
+        setSharedPluginData(namespace: string, key: string, value: string | null): void
         ```
 
         Sets the shared plugin-specific data for the given namespace and key.
+
+        Non-null writes require a non-empty namespace and key containing only ASCII
+        letters, digits, `.`, `_` or `-`. Existing names remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
@@ -13353,9 +14903,9 @@ LibraryComponent:
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -13413,10 +14963,14 @@ LibraryVariantComponent:
         name: string;
         path: string;
         getPluginData(key: string): string;
-        setPluginData(key: string, value: string): void;
+        setPluginData(key: string, value: string | null): void;
         getPluginDataKeys(): string[];
         getSharedPluginData(namespace: string, key: string): string;
-        setSharedPluginData(namespace: string, key: string, value: string): void;
+        setSharedPluginData(
+            namespace: string,
+            key: string,
+            value: string | null,
+        ): void;
         getSharedPluginDataKeys(namespace: string): string[];
     }
     ```
@@ -13609,19 +15163,23 @@ LibraryVariantComponent:
         ```
       setPluginData: |-
         ```
-        setPluginData(key: string, value: string): void
+        setPluginData(key: string, value: string | null): void
         ```
 
         Sets the plugin-specific data for the given key.
+
+        Non-null writes require a non-empty key containing only ASCII letters,
+        digits, `.`, `_` or `-`. Existing keys remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -13672,10 +15230,14 @@ LibraryVariantComponent:
         ```
       setSharedPluginData: |-
         ```
-        setSharedPluginData(namespace: string, key: string, value: string): void
+        setSharedPluginData(namespace: string, key: string, value: string | null): void
         ```
 
         Sets the shared plugin-specific data for the given namespace and key.
+
+        Non-null writes require a non-empty namespace and key containing only ASCII
+        letters, digits, `.`, `_` or `-`. Existing names remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
@@ -13685,9 +15247,9 @@ LibraryVariantComponent:
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -13732,10 +15294,14 @@ LibraryElement:
         name: string;
         path: string;
         getPluginData(key: string): string;
-        setPluginData(key: string, value: string): void;
+        setPluginData(key: string, value: string | null): void;
         getPluginDataKeys(): string[];
         getSharedPluginData(namespace: string, key: string): string;
-        setSharedPluginData(namespace: string, key: string, value: string): void;
+        setSharedPluginData(
+            namespace: string,
+            key: string,
+            value: string | null,
+        ): void;
         getSharedPluginDataKeys(namespace: string): string[];
     }
     ```
@@ -13798,19 +15364,23 @@ LibraryElement:
         ```
       setPluginData: |-
         ```
-        setPluginData(key: string, value: string): void
+        setPluginData(key: string, value: string | null): void
         ```
 
         Sets the plugin-specific data for the given key.
+
+        Non-null writes require a non-empty key containing only ASCII letters,
+        digits, `.`, `_` or `-`. Existing keys remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -13861,10 +15431,14 @@ LibraryElement:
         ```
       setSharedPluginData: |-
         ```
-        setSharedPluginData(namespace: string, key: string, value: string): void
+        setSharedPluginData(namespace: string, key: string, value: string | null): void
         ```
 
         Sets the shared plugin-specific data for the given namespace and key.
+
+        Non-null writes require a non-empty namespace and key containing only ASCII
+        letters, digits, `.`, `_` or `-`. Existing names remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
@@ -13874,9 +15448,9 @@ LibraryElement:
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -13984,10 +15558,14 @@ LibraryTypography:
         applyToTextRange(range: TextRange): void;
         setFont(font: Font, variant?: FontVariant): void;
         getPluginData(key: string): string;
-        setPluginData(key: string, value: string): void;
+        setPluginData(key: string, value: string | null): void;
         getPluginDataKeys(): string[];
         getSharedPluginData(namespace: string, key: string): string;
-        setSharedPluginData(namespace: string, key: string, value: string): void;
+        setSharedPluginData(
+            namespace: string,
+            key: string,
+            value: string | null,
+        ): void;
         getSharedPluginDataKeys(namespace: string): string[];
     }
     ```
@@ -14163,19 +15741,23 @@ LibraryTypography:
         ```
       setPluginData: |-
         ```
-        setPluginData(key: string, value: string): void
+        setPluginData(key: string, value: string | null): void
         ```
 
         Sets the plugin-specific data for the given key.
+
+        Non-null writes require a non-empty key containing only ASCII letters,
+        digits, `.`, `_` or `-`. Existing keys remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -14226,10 +15808,14 @@ LibraryTypography:
         ```
       setSharedPluginData: |-
         ```
-        setSharedPluginData(namespace: string, key: string, value: string): void
+        setSharedPluginData(namespace: string, key: string, value: string | null): void
         ```
 
         Sets the shared plugin-specific data for the given namespace and key.
+
+        Non-null writes require a non-empty namespace and key containing only ASCII
+        letters, digits, `.`, `_` or `-`. Existing names remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
@@ -14239,9 +15825,9 @@ LibraryTypography:
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -14431,6 +16017,68 @@ NavigateTo:
         ```
 
         Animation displayed with this interaction.
+AnimateTo:
+  overview: |-
+    Interface AnimateTo
+    ===================
+
+    It animates the board towards the destination while the user scrolls. It goes
+    back when the scroll does. It can only be used with the `while-scrolling` trigger.
+
+    ```
+    interface AnimateTo {
+        type: "animate-to";
+        destination: Board;
+        scrollStart?: "top" | "enter";
+        scrollDistance?: number;
+        pin?: boolean;
+        animation?: SmartAnimate;
+    }
+    ```
+
+    Referenced by: Action
+  members:
+    Properties:
+      type: |-
+        ```
+        readonly type: "animate-to"
+        ```
+
+        Type of action
+      destination: |-
+        ```
+        readonly destination: Board
+        ```
+
+        Board that has the final state of the layers.
+      scrollStart: |-
+        ```
+        readonly scrollStart?: "top" | "enter"
+        ```
+
+        When the scroll starts to count: when the board gets to the `top` of the
+        window or when it starts to `enter` from the bottom. Defaults to `top`.
+      scrollDistance: |-
+        ```
+        readonly scrollDistance?: number
+        ```
+
+        How much scroll the animation takes, in the units of the design.
+        Defaults to 900.
+      pin: |-
+        ```
+        readonly pin?: boolean
+        ```
+
+        When true the board stays still in the window until the animation ends.
+        It has no effect when the start is `enter`. Defaults to true.
+      animation: |-
+        ```
+        readonly animation?: SmartAnimate
+        ```
+
+        Animation of the layers. Only its easing matters, because the duration
+        depends on the scroll. Defaults to a linear one.
 OpenOverlay:
   overview: |-
     Interface OpenOverlay
@@ -14683,10 +16331,14 @@ Page:
             criteria?: { onlyYours: boolean; showResolved: boolean },
         ): Promise<CommentThread[]>;
         getPluginData(key: string): string;
-        setPluginData(key: string, value: string): void;
+        setPluginData(key: string, value: string | null): void;
         getPluginDataKeys(): string[];
         getSharedPluginData(namespace: string, key: string): string;
-        setSharedPluginData(namespace: string, key: string, value: string): void;
+        setSharedPluginData(
+            namespace: string,
+            key: string,
+            value: string | null,
+        ): void;
         getSharedPluginDataKeys(namespace: string): string[];
     }
     ```
@@ -14959,19 +16611,23 @@ Page:
         ```
       setPluginData: |-
         ```
-        setPluginData(key: string, value: string): void
+        setPluginData(key: string, value: string | null): void
         ```
 
         Sets the plugin-specific data for the given key.
+
+        Non-null writes require a non-empty key containing only ASCII letters,
+        digits, `.`, `_` or `-`. Existing keys remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -15022,10 +16678,14 @@ Page:
         ```
       setSharedPluginData: |-
         ```
-        setSharedPluginData(namespace: string, key: string, value: string): void
+        setSharedPluginData(namespace: string, key: string, value: string | null): void
         ```
 
         Sets the shared plugin-specific data for the given namespace and key.
+
+        Non-null writes require a non-empty namespace and key containing only ASCII
+        letters, digits, `.`, `_` or `-`. Existing names remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
@@ -15035,9 +16695,9 @@ Page:
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -15084,10 +16744,14 @@ Path:
         commands: PathCommand[];
         fills: Fill[];
         getPluginData(key: string): string;
-        setPluginData(key: string, value: string): void;
+        setPluginData(key: string, value: string | null): void;
         getPluginDataKeys(): string[];
         getSharedPluginData(namespace: string, key: string): string;
-        setSharedPluginData(namespace: string, key: string, value: string): void;
+        setSharedPluginData(
+            namespace: string,
+            key: string,
+            value: string | null,
+        ): void;
         getSharedPluginDataKeys(namespace: string): string[];
         id: string;
         name: string;
@@ -15209,6 +16873,14 @@ Path:
         sendToBack(): void;
         sendBackward(): void;
         export(config: Export): Promise<Uint8Array<ArrayBufferLike>>;
+        get motions(): Motion[];
+        set motions(value: Motion[] | null): void;
+        addMotionPreset(
+            preset: MotionPreset,
+            options?: MotionPresetOptions,
+        ): Motion;
+        getMotionSpec(): MotionSpec | null;
+        exportMotion(options?: MotionExportOptions): Promise<MotionExport>;
         interactions: Interaction[];
         addInteraction(
             trigger: Trigger,
@@ -15573,6 +17245,35 @@ Path:
         ```
 
         The interactions for the current shape.
+    Accessors:
+      motions: |-
+        * ```
+          get motions(): Motion[]
+          ```
+
+          The motions that this shape starts, as plain objects. To change them assign
+          the whole list, that is a single step to undo; `null` or an empty list removes
+          them.
+
+          Returns Motion[]
+
+          Example
+          ```
+          shape.motions = [{
+            trigger: 'appear',
+            duration: 500,
+            easing: { type: 'spring', bounce: 0.3 },
+            targets: [{ shape: shape.id, steps: [{ at: 0, y: 48, opacity: 0 }] }],
+          }];
+          ```
+        * ```
+          set motions(value: Motion[] | null): void
+          ```
+
+          Parameters
+          + value: Motion[] | null
+
+          Returns void
     Methods:
       toD: |-
         ```
@@ -15612,19 +17313,23 @@ Path:
         ```
       setPluginData: |-
         ```
-        setPluginData(key: string, value: string): void
+        setPluginData(key: string, value: string | null): void
         ```
 
         Sets the plugin-specific data for the given key.
+
+        Non-null writes require a non-empty key containing only ASCII letters,
+        digits, `.`, `_` or `-`. Existing keys remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -15675,10 +17380,14 @@ Path:
         ```
       setSharedPluginData: |-
         ```
-        setSharedPluginData(namespace: string, key: string, value: string): void
+        setSharedPluginData(namespace: string, key: string, value: string | null): void
         ```
 
         Sets the shared plugin-specific data for the given namespace and key.
+
+        Non-null writes require a non-empty namespace and key containing only ASCII
+        letters, digits, `.`, `_` or `-`. Existing names remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
@@ -15688,9 +17397,9 @@ Path:
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -15987,6 +17696,8 @@ Path:
         ```
 
         Generates an export from the current shape.
+        With the WebGL renderer, rejects when the shape's page is not the
+        open page. Rejects when the renderer returns an empty or invalid image.
 
         Parameters
 
@@ -15997,6 +17708,71 @@ Path:
         Example
         ```
         shape.export({ type: 'png', scale: 2 });
+        ```
+      addMotionPreset: |-
+        ```
+        addMotionPreset(preset: MotionPreset, options?: MotionPresetOptions): Motion
+        ```
+
+        Adds one of the effects of the editor to the shape.
+
+        Parameters
+
+        * preset: MotionPreset
+
+          the name of the effect
+        * options: MotionPresetOptions
+
+          what changes from the usual values of the effect
+
+        Returns Motion
+
+        the motion that was added
+
+        Example
+        ```
+        shape.addMotionPreset('pop-in', { delay: 100, bounce: 0.2 });
+        ```
+      getMotionSpec: |-
+        ```
+        getMotionSpec(): MotionSpec | null
+        ```
+
+        The motions of the shape and of everything inside it, with the animated
+        transitions to other boards, as plain data to write their code in other
+        platforms.
+
+        Returns MotionSpec | null
+
+        the data, or null if there is no motion
+
+        Example
+        ```
+        const spec = board.getMotionSpec();
+        ```
+      exportMotion: |-
+        ```
+        exportMotion(options?: MotionExportOptions): Promise<MotionExport>
+        ```
+
+        Takes pictures of a motion of the shape, as it plays in the preview, in one
+        image with a picture for each moment. The file is not changed.
+
+        Parameters
+
+        * options: MotionExportOptions
+
+          which motion and which moments
+
+        Returns Promise<MotionExport>
+
+        the image, where the layers are in each moment, and what looks wrong
+
+        Example
+        ```
+        const { image, frames, warnings } = await shape.exportMotion({
+          moments: [0, 100, 250, 400, 600],
+        });
         ```
       addInteraction: |-
         ```
@@ -16273,10 +18049,14 @@ PluginData:
     ```
     interface PluginData {
         getPluginData(key: string): string;
-        setPluginData(key: string, value: string): void;
+        setPluginData(key: string, value: string | null): void;
         getPluginDataKeys(): string[];
         getSharedPluginData(namespace: string, key: string): string;
-        setSharedPluginData(namespace: string, key: string, value: string): void;
+        setSharedPluginData(
+            namespace: string,
+            key: string,
+            value: string | null,
+        ): void;
         getSharedPluginDataKeys(namespace: string): string[];
     }
     ```
@@ -16315,19 +18095,23 @@ PluginData:
         ```
       setPluginData: |-
         ```
-        setPluginData(key: string, value: string): void
+        setPluginData(key: string, value: string | null): void
         ```
 
         Sets the plugin-specific data for the given key.
+
+        Non-null writes require a non-empty key containing only ASCII letters,
+        digits, `.`, `_` or `-`. Existing keys remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -16378,10 +18162,14 @@ PluginData:
         ```
       setSharedPluginData: |-
         ```
-        setSharedPluginData(namespace: string, key: string, value: string): void
+        setSharedPluginData(namespace: string, key: string, value: string | null): void
         ```
 
         Sets the shared plugin-specific data for the given namespace and key.
+
+        Non-null writes require a non-empty namespace and key containing only ASCII
+        letters, digits, `.`, `_` or `-`. Existing names remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
@@ -16391,9 +18179,9 @@ PluginData:
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -16457,7 +18245,7 @@ Push:
         type: "push";
         direction: "left" | "right" | "up" | "down";
         duration: number;
-        easing?: "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out";
+        easing?: MotionEasing;
     }
     ```
 
@@ -16484,7 +18272,7 @@ Push:
         Duration of the animation effect
       easing: |-
         ```
-        readonly easing?: "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out"
+        readonly easing?: MotionEasing
         ```
 
         Function that the push effect will follow for the interpolation.
@@ -16500,10 +18288,14 @@ Rectangle:
     ```
     interface Rectangle {
         getPluginData(key: string): string;
-        setPluginData(key: string, value: string): void;
+        setPluginData(key: string, value: string | null): void;
         getPluginDataKeys(): string[];
         getSharedPluginData(namespace: string, key: string): string;
-        setSharedPluginData(namespace: string, key: string, value: string): void;
+        setSharedPluginData(
+            namespace: string,
+            key: string,
+            value: string | null,
+        ): void;
         getSharedPluginDataKeys(namespace: string): string[];
         type: "rectangle";
         fills: Fill[];
@@ -16627,6 +18419,14 @@ Rectangle:
         sendToBack(): void;
         sendBackward(): void;
         export(config: Export): Promise<Uint8Array<ArrayBufferLike>>;
+        get motions(): Motion[];
+        set motions(value: Motion[] | null): void;
+        addMotionPreset(
+            preset: MotionPreset,
+            options?: MotionPresetOptions,
+        ): Motion;
+        getMotionSpec(): MotionSpec | null;
+        exportMotion(options?: MotionExportOptions): Promise<MotionExport>;
         interactions: Interaction[];
         addInteraction(
             trigger: Trigger,
@@ -16969,6 +18769,35 @@ Rectangle:
         ```
 
         The interactions for the current shape.
+    Accessors:
+      motions: |-
+        * ```
+          get motions(): Motion[]
+          ```
+
+          The motions that this shape starts, as plain objects. To change them assign
+          the whole list, that is a single step to undo; `null` or an empty list removes
+          them.
+
+          Returns Motion[]
+
+          Example
+          ```
+          shape.motions = [{
+            trigger: 'appear',
+            duration: 500,
+            easing: { type: 'spring', bounce: 0.3 },
+            targets: [{ shape: shape.id, steps: [{ at: 0, y: 48, opacity: 0 }] }],
+          }];
+          ```
+        * ```
+          set motions(value: Motion[] | null): void
+          ```
+
+          Parameters
+          + value: Motion[] | null
+
+          Returns void
     Methods:
       getPluginData: |-
         ```
@@ -16994,19 +18823,23 @@ Rectangle:
         ```
       setPluginData: |-
         ```
-        setPluginData(key: string, value: string): void
+        setPluginData(key: string, value: string | null): void
         ```
 
         Sets the plugin-specific data for the given key.
+
+        Non-null writes require a non-empty key containing only ASCII letters,
+        digits, `.`, `_` or `-`. Existing keys remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -17057,10 +18890,14 @@ Rectangle:
         ```
       setSharedPluginData: |-
         ```
-        setSharedPluginData(namespace: string, key: string, value: string): void
+        setSharedPluginData(namespace: string, key: string, value: string | null): void
         ```
 
         Sets the shared plugin-specific data for the given namespace and key.
+
+        Non-null writes require a non-empty namespace and key containing only ASCII
+        letters, digits, `.`, `_` or `-`. Existing names remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
@@ -17070,9 +18907,9 @@ Rectangle:
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -17369,6 +19206,8 @@ Rectangle:
         ```
 
         Generates an export from the current shape.
+        With the WebGL renderer, rejects when the shape's page is not the
+        open page. Rejects when the renderer returns an empty or invalid image.
 
         Parameters
 
@@ -17379,6 +19218,71 @@ Rectangle:
         Example
         ```
         shape.export({ type: 'png', scale: 2 });
+        ```
+      addMotionPreset: |-
+        ```
+        addMotionPreset(preset: MotionPreset, options?: MotionPresetOptions): Motion
+        ```
+
+        Adds one of the effects of the editor to the shape.
+
+        Parameters
+
+        * preset: MotionPreset
+
+          the name of the effect
+        * options: MotionPresetOptions
+
+          what changes from the usual values of the effect
+
+        Returns Motion
+
+        the motion that was added
+
+        Example
+        ```
+        shape.addMotionPreset('pop-in', { delay: 100, bounce: 0.2 });
+        ```
+      getMotionSpec: |-
+        ```
+        getMotionSpec(): MotionSpec | null
+        ```
+
+        The motions of the shape and of everything inside it, with the animated
+        transitions to other boards, as plain data to write their code in other
+        platforms.
+
+        Returns MotionSpec | null
+
+        the data, or null if there is no motion
+
+        Example
+        ```
+        const spec = board.getMotionSpec();
+        ```
+      exportMotion: |-
+        ```
+        exportMotion(options?: MotionExportOptions): Promise<MotionExport>
+        ```
+
+        Takes pictures of a motion of the shape, as it plays in the preview, in one
+        image with a picture for each moment. The file is not changed.
+
+        Parameters
+
+        * options: MotionExportOptions
+
+          which motion and which moments
+
+        Returns Promise<MotionExport>
+
+        the image, where the layers are in each moment, and what looks wrong
+
+        Example
+        ```
+        const { image, frames, warnings } = await shape.exportMotion({
+          moments: [0, 100, 250, 400, 600],
+        });
         ```
       addInteraction: |-
         ```
@@ -17567,7 +19471,7 @@ Shadow:
     }
     ```
 
-    Referenced by: Board, Boolean, Ellipse, Group, Image, Path, Rectangle, ShapeBase, SvgRaw, Text, VariantContainer
+    Referenced by: Board, Boolean, Ellipse, Group, Image, MotionLook, Path, Rectangle, ShapeBase, SvgRaw, Text, VariantContainer
   members:
     Properties:
       id: |-
@@ -17633,10 +19537,14 @@ ShapeBase:
     ```
     interface ShapeBase {
         getPluginData(key: string): string;
-        setPluginData(key: string, value: string): void;
+        setPluginData(key: string, value: string | null): void;
         getPluginDataKeys(): string[];
         getSharedPluginData(namespace: string, key: string): string;
-        setSharedPluginData(namespace: string, key: string, value: string): void;
+        setSharedPluginData(
+            namespace: string,
+            key: string,
+            value: string | null,
+        ): void;
         getSharedPluginDataKeys(namespace: string): string[];
         id: string;
         name: string;
@@ -17760,6 +19668,14 @@ ShapeBase:
         sendToBack(): void;
         sendBackward(): void;
         export(config: Export): Promise<Uint8Array<ArrayBufferLike>>;
+        get motions(): Motion[];
+        set motions(value: Motion[] | null): void;
+        addMotionPreset(
+            preset: MotionPreset,
+            options?: MotionPresetOptions,
+        ): Motion;
+        getMotionSpec(): MotionSpec | null;
+        exportMotion(options?: MotionExportOptions): Promise<MotionExport>;
         interactions: Interaction[];
         addInteraction(
             trigger: Trigger,
@@ -18101,6 +20017,35 @@ ShapeBase:
         ```
 
         The interactions for the current shape.
+    Accessors:
+      motions: |-
+        * ```
+          get motions(): Motion[]
+          ```
+
+          The motions that this shape starts, as plain objects. To change them assign
+          the whole list, that is a single step to undo; `null` or an empty list removes
+          them.
+
+          Returns Motion[]
+
+          Example
+          ```
+          shape.motions = [{
+            trigger: 'appear',
+            duration: 500,
+            easing: { type: 'spring', bounce: 0.3 },
+            targets: [{ shape: shape.id, steps: [{ at: 0, y: 48, opacity: 0 }] }],
+          }];
+          ```
+        * ```
+          set motions(value: Motion[] | null): void
+          ```
+
+          Parameters
+          + value: Motion[] | null
+
+          Returns void
     Methods:
       getPluginData: |-
         ```
@@ -18126,19 +20071,23 @@ ShapeBase:
         ```
       setPluginData: |-
         ```
-        setPluginData(key: string, value: string): void
+        setPluginData(key: string, value: string | null): void
         ```
 
         Sets the plugin-specific data for the given key.
+
+        Non-null writes require a non-empty key containing only ASCII letters,
+        digits, `.`, `_` or `-`. Existing keys remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -18189,10 +20138,14 @@ ShapeBase:
         ```
       setSharedPluginData: |-
         ```
-        setSharedPluginData(namespace: string, key: string, value: string): void
+        setSharedPluginData(namespace: string, key: string, value: string | null): void
         ```
 
         Sets the shared plugin-specific data for the given namespace and key.
+
+        Non-null writes require a non-empty namespace and key containing only ASCII
+        letters, digits, `.`, `_` or `-`. Existing names remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
@@ -18202,9 +20155,9 @@ ShapeBase:
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -18501,6 +20454,8 @@ ShapeBase:
         ```
 
         Generates an export from the current shape.
+        With the WebGL renderer, rejects when the shape's page is not the
+        open page. Rejects when the renderer returns an empty or invalid image.
 
         Parameters
 
@@ -18511,6 +20466,71 @@ ShapeBase:
         Example
         ```
         shape.export({ type: 'png', scale: 2 });
+        ```
+      addMotionPreset: |-
+        ```
+        addMotionPreset(preset: MotionPreset, options?: MotionPresetOptions): Motion
+        ```
+
+        Adds one of the effects of the editor to the shape.
+
+        Parameters
+
+        * preset: MotionPreset
+
+          the name of the effect
+        * options: MotionPresetOptions
+
+          what changes from the usual values of the effect
+
+        Returns Motion
+
+        the motion that was added
+
+        Example
+        ```
+        shape.addMotionPreset('pop-in', { delay: 100, bounce: 0.2 });
+        ```
+      getMotionSpec: |-
+        ```
+        getMotionSpec(): MotionSpec | null
+        ```
+
+        The motions of the shape and of everything inside it, with the animated
+        transitions to other boards, as plain data to write their code in other
+        platforms.
+
+        Returns MotionSpec | null
+
+        the data, or null if there is no motion
+
+        Example
+        ```
+        const spec = board.getMotionSpec();
+        ```
+      exportMotion: |-
+        ```
+        exportMotion(options?: MotionExportOptions): Promise<MotionExport>
+        ```
+
+        Takes pictures of a motion of the shape, as it plays in the preview, in one
+        image with a picture for each moment. The file is not changed.
+
+        Parameters
+
+        * options: MotionExportOptions
+
+          which motion and which moments
+
+        Returns Promise<MotionExport>
+
+        the image, where the layers are in each moment, and what looks wrong
+
+        Example
+        ```
+        const { image, frames, warnings } = await shape.exportMotion({
+          moments: [0, 100, 250, 400, 600],
+        });
         ```
       addInteraction: |-
         ```
@@ -18644,7 +20664,7 @@ Slide:
         direction: "left" | "right" | "up" | "down";
         duration: number;
         offsetEffect?: boolean;
-        easing?: "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out";
+        easing?: MotionEasing;
     }
     ```
 
@@ -18683,11 +20703,50 @@ Slide:
         If `true` the offset effect will be used.
       easing: |-
         ```
-        readonly easing?: "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out"
+        readonly easing?: MotionEasing
         ```
 
         Function that the slide effect will follow for the interpolation.
         Defaults to `linear`.
+SmartAnimate:
+  overview: |-
+    Interface SmartAnimate
+    ======================
+
+    Smart animate animation. The layers with the same name and type in both boards
+    move, scale and rotate from one place to the other; the rest fade.
+    It can only be used with the `navigate-to` action.
+
+    ```
+    interface SmartAnimate {
+        type: "smart-animate";
+        duration: number;
+        easing?: MotionEasing;
+    }
+    ```
+
+    Referenced by: AnimateTo, Animation
+  members:
+    Properties:
+      type: |-
+        ```
+        readonly type: "smart-animate"
+        ```
+
+        Type of the animation.
+      duration: |-
+        ```
+        readonly duration: number
+        ```
+
+        Duration of the animation effect.
+      easing: |-
+        ```
+        readonly easing?: MotionEasing
+        ```
+
+        Function that the smart animate effect will follow for the interpolation.
+        Defaults to `ease-out`.
 Stroke:
   overview: |-
     Interface Stroke
@@ -18717,7 +20776,7 @@ Stroke:
     }
     ```
 
-    Referenced by: Board, Boolean, Ellipse, Group, Image, LibraryColor, Path, Rectangle, ShapeBase, SvgRaw, Text, VariantContainer
+    Referenced by: Board, Boolean, Ellipse, Group, Image, LibraryColor, MotionLook, Path, Rectangle, ShapeBase, SvgRaw, Text, VariantContainer
   members:
     Properties:
       strokeColor: |-
@@ -18832,10 +20891,14 @@ SvgRaw:
     ```
     interface SvgRaw {
         getPluginData(key: string): string;
-        setPluginData(key: string, value: string): void;
+        setPluginData(key: string, value: string | null): void;
         getPluginDataKeys(): string[];
         getSharedPluginData(namespace: string, key: string): string;
-        setSharedPluginData(namespace: string, key: string, value: string): void;
+        setSharedPluginData(
+            namespace: string,
+            key: string,
+            value: string | null,
+        ): void;
         getSharedPluginDataKeys(namespace: string): string[];
         id: string;
         name: string;
@@ -18959,6 +21022,14 @@ SvgRaw:
         sendToBack(): void;
         sendBackward(): void;
         export(config: Export): Promise<Uint8Array<ArrayBufferLike>>;
+        get motions(): Motion[];
+        set motions(value: Motion[] | null): void;
+        addMotionPreset(
+            preset: MotionPreset,
+            options?: MotionPresetOptions,
+        ): Motion;
+        getMotionSpec(): MotionSpec | null;
+        exportMotion(options?: MotionExportOptions): Promise<MotionExport>;
         interactions: Interaction[];
         addInteraction(
             trigger: Trigger,
@@ -19300,6 +21371,35 @@ SvgRaw:
         ```
 
         The type of the shape, which is always 'svg-raw' for raw SVG shapes.
+    Accessors:
+      motions: |-
+        * ```
+          get motions(): Motion[]
+          ```
+
+          The motions that this shape starts, as plain objects. To change them assign
+          the whole list, that is a single step to undo; `null` or an empty list removes
+          them.
+
+          Returns Motion[]
+
+          Example
+          ```
+          shape.motions = [{
+            trigger: 'appear',
+            duration: 500,
+            easing: { type: 'spring', bounce: 0.3 },
+            targets: [{ shape: shape.id, steps: [{ at: 0, y: 48, opacity: 0 }] }],
+          }];
+          ```
+        * ```
+          set motions(value: Motion[] | null): void
+          ```
+
+          Parameters
+          + value: Motion[] | null
+
+          Returns void
     Methods:
       getPluginData: |-
         ```
@@ -19325,19 +21425,23 @@ SvgRaw:
         ```
       setPluginData: |-
         ```
-        setPluginData(key: string, value: string): void
+        setPluginData(key: string, value: string | null): void
         ```
 
         Sets the plugin-specific data for the given key.
+
+        Non-null writes require a non-empty key containing only ASCII letters,
+        digits, `.`, `_` or `-`. Existing keys remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -19388,10 +21492,14 @@ SvgRaw:
         ```
       setSharedPluginData: |-
         ```
-        setSharedPluginData(namespace: string, key: string, value: string): void
+        setSharedPluginData(namespace: string, key: string, value: string | null): void
         ```
 
         Sets the shared plugin-specific data for the given namespace and key.
+
+        Non-null writes require a non-empty namespace and key containing only ASCII
+        letters, digits, `.`, `_` or `-`. Existing names remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
@@ -19401,9 +21509,9 @@ SvgRaw:
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -19700,6 +21808,8 @@ SvgRaw:
         ```
 
         Generates an export from the current shape.
+        With the WebGL renderer, rejects when the shape's page is not the
+        open page. Rejects when the renderer returns an empty or invalid image.
 
         Parameters
 
@@ -19710,6 +21820,71 @@ SvgRaw:
         Example
         ```
         shape.export({ type: 'png', scale: 2 });
+        ```
+      addMotionPreset: |-
+        ```
+        addMotionPreset(preset: MotionPreset, options?: MotionPresetOptions): Motion
+        ```
+
+        Adds one of the effects of the editor to the shape.
+
+        Parameters
+
+        * preset: MotionPreset
+
+          the name of the effect
+        * options: MotionPresetOptions
+
+          what changes from the usual values of the effect
+
+        Returns Motion
+
+        the motion that was added
+
+        Example
+        ```
+        shape.addMotionPreset('pop-in', { delay: 100, bounce: 0.2 });
+        ```
+      getMotionSpec: |-
+        ```
+        getMotionSpec(): MotionSpec | null
+        ```
+
+        The motions of the shape and of everything inside it, with the animated
+        transitions to other boards, as plain data to write their code in other
+        platforms.
+
+        Returns MotionSpec | null
+
+        the data, or null if there is no motion
+
+        Example
+        ```
+        const spec = board.getMotionSpec();
+        ```
+      exportMotion: |-
+        ```
+        exportMotion(options?: MotionExportOptions): Promise<MotionExport>
+        ```
+
+        Takes pictures of a motion of the shape, as it plays in the preview, in one
+        image with a picture for each moment. The file is not changed.
+
+        Parameters
+
+        * options: MotionExportOptions
+
+          which motion and which moments
+
+        Returns Promise<MotionExport>
+
+        the image, where the layers are in each moment, and what looks wrong
+
+        Example
+        ```
+        const { image, frames, warnings } = await shape.exportMotion({
+          moments: [0, 100, 250, 400, 600],
+        });
         ```
       addInteraction: |-
         ```
@@ -19840,10 +22015,14 @@ Text:
     ```
     interface Text {
         getPluginData(key: string): string;
-        setPluginData(key: string, value: string): void;
+        setPluginData(key: string, value: string | null): void;
         getPluginDataKeys(): string[];
         getSharedPluginData(namespace: string, key: string): string;
-        setSharedPluginData(namespace: string, key: string, value: string): void;
+        setSharedPluginData(
+            namespace: string,
+            key: string,
+            value: string | null,
+        ): void;
         getSharedPluginDataKeys(namespace: string): string[];
         id: string;
         name: string;
@@ -19967,6 +22146,14 @@ Text:
         sendToBack(): void;
         sendBackward(): void;
         export(config: Export): Promise<Uint8Array<ArrayBufferLike>>;
+        get motions(): Motion[];
+        set motions(value: Motion[] | null): void;
+        addMotionPreset(
+            preset: MotionPreset,
+            options?: MotionPresetOptions,
+        ): Motion;
+        getMotionSpec(): MotionSpec | null;
+        exportMotion(options?: MotionExportOptions): Promise<MotionExport>;
         interactions: Interaction[];
         addInteraction(
             trigger: Trigger,
@@ -20428,6 +22615,35 @@ Text:
 
         Return the bounding box for the text as a (x, y, width, height) rectangle
         This is the box that covers the text even if it overflows its selection rectangle.
+    Accessors:
+      motions: |-
+        * ```
+          get motions(): Motion[]
+          ```
+
+          The motions that this shape starts, as plain objects. To change them assign
+          the whole list, that is a single step to undo; `null` or an empty list removes
+          them.
+
+          Returns Motion[]
+
+          Example
+          ```
+          shape.motions = [{
+            trigger: 'appear',
+            duration: 500,
+            easing: { type: 'spring', bounce: 0.3 },
+            targets: [{ shape: shape.id, steps: [{ at: 0, y: 48, opacity: 0 }] }],
+          }];
+          ```
+        * ```
+          set motions(value: Motion[] | null): void
+          ```
+
+          Parameters
+          + value: Motion[] | null
+
+          Returns void
     Methods:
       getPluginData: |-
         ```
@@ -20453,19 +22669,23 @@ Text:
         ```
       setPluginData: |-
         ```
-        setPluginData(key: string, value: string): void
+        setPluginData(key: string, value: string | null): void
         ```
 
         Sets the plugin-specific data for the given key.
+
+        Non-null writes require a non-empty key containing only ASCII letters,
+        digits, `.`, `_` or `-`. Existing keys remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -20516,10 +22736,14 @@ Text:
         ```
       setSharedPluginData: |-
         ```
-        setSharedPluginData(namespace: string, key: string, value: string): void
+        setSharedPluginData(namespace: string, key: string, value: string | null): void
         ```
 
         Sets the shared plugin-specific data for the given namespace and key.
+
+        Non-null writes require a non-empty namespace and key containing only ASCII
+        letters, digits, `.`, `_` or `-`. Existing names remain readable and can be deleted.
+        The value is required: `undefined` and omitted values are rejected.
 
         Parameters
 
@@ -20529,9 +22753,9 @@ Text:
         * key: string
 
           The key for which to set the data.
-        * value: string
+        * value: string | null
 
-          The data to set for the key.
+          The data to set, or null to delete the entry.
 
         Returns void
 
@@ -20828,6 +23052,8 @@ Text:
         ```
 
         Generates an export from the current shape.
+        With the WebGL renderer, rejects when the shape's page is not the
+        open page. Rejects when the renderer returns an empty or invalid image.
 
         Parameters
 
@@ -20838,6 +23064,71 @@ Text:
         Example
         ```
         shape.export({ type: 'png', scale: 2 });
+        ```
+      addMotionPreset: |-
+        ```
+        addMotionPreset(preset: MotionPreset, options?: MotionPresetOptions): Motion
+        ```
+
+        Adds one of the effects of the editor to the shape.
+
+        Parameters
+
+        * preset: MotionPreset
+
+          the name of the effect
+        * options: MotionPresetOptions
+
+          what changes from the usual values of the effect
+
+        Returns Motion
+
+        the motion that was added
+
+        Example
+        ```
+        shape.addMotionPreset('pop-in', { delay: 100, bounce: 0.2 });
+        ```
+      getMotionSpec: |-
+        ```
+        getMotionSpec(): MotionSpec | null
+        ```
+
+        The motions of the shape and of everything inside it, with the animated
+        transitions to other boards, as plain data to write their code in other
+        platforms.
+
+        Returns MotionSpec | null
+
+        the data, or null if there is no motion
+
+        Example
+        ```
+        const spec = board.getMotionSpec();
+        ```
+      exportMotion: |-
+        ```
+        exportMotion(options?: MotionExportOptions): Promise<MotionExport>
+        ```
+
+        Takes pictures of a motion of the shape, as it plays in the preview, in one
+        image with a picture for each moment. The file is not changed.
+
+        Parameters
+
+        * options: MotionExportOptions
+
+          which motion and which moments
+
+        Returns Promise<MotionExport>
+
+        the image, where the layers are in each moment, and what looks wrong
+
+        Example
+        ```
+        const { image, frames, warnings } = await shape.exportMotion({
+          moments: [0, 100, 250, 400, 600],
+        });
         ```
       addInteraction: |-
         ```
@@ -24832,6 +27123,7 @@ Action:
         | CloseOverlay
         | PreviousScreen
         | OpenUrl
+        | AnimateTo
     ```
 
     Type for all the possible types of actions in an interaction.
@@ -24844,7 +27136,7 @@ Animation:
     ====================
 
     ```
-    Animation: Dissolve | Slide | Push
+    Animation: Dissolve | Slide | Push | SmartAnimate
     ```
 
     Type of all the animations that can be added to an interaction.
@@ -25071,6 +27363,62 @@ ImageData:
         Returns the image data as a byte array.
 
         Returns Promise<Uint8Array<ArrayBufferLike>>
+MotionEasing:
+  overview: |-
+    Type Alias MotionEasing
+    =======================
+
+    ```
+    MotionEasing:
+        | "linear"
+        | "ease"
+        | "ease-in"
+        | "ease-out"
+        | "ease-in-out"
+        | [number, number, number, number]
+        | MotionSpring
+    ```
+
+    Curve of a motion: the name of a curve, the four numbers of a cubic bezier or
+    a spring.
+
+    Referenced by: Dissolve, Motion, MotionPresetOptions, MotionSpecItem, MotionSpecTransition, Push, Slide, SmartAnimate
+  members: {}
+MotionPreset:
+  overview: |-
+    Type Alias MotionPreset
+    =======================
+
+    ```
+    MotionPreset:
+        | "lift"
+        | "grow"
+        | "press"
+        | "reveal-text"
+        | "fade-up"
+        | "fade-in"
+        | "scale-in"
+        | "pop-in"
+        | "spring-up"
+        | "split-words"
+        | "split-letters"
+        | "parallax"
+        | "float"
+        | "spin"
+        | "marquee"
+    ```
+
+    The effects of the editor:
+
+    * on hover: 'lift', 'grow', 'reveal-text' (shows the texts of the layer)
+    * on press: 'press'
+    * when it appears: 'fade-up', 'fade-in', 'scale-in', 'pop-in', 'spring-up' and,
+      only for texts, 'split-words' and 'split-letters'
+    * with the scroll: 'parallax'
+    * in a loop: 'float', 'spin' and, only for boards, 'marquee'
+
+    Referenced by: Board, Boolean, Ellipse, Group, Image, Path, Rectangle, ShapeBase, SvgRaw, Text, VariantContainer
+  members: {}
 LibraryContext:
   overview: |-
     Type Alias LibraryContext
@@ -25301,7 +27649,12 @@ Trigger:
     ==================
 
     ```
-    Trigger: "click" | "mouse-enter" | "mouse-leave" | "after-delay"
+    Trigger:
+        | "click"
+        | "mouse-enter"
+        | "mouse-leave"
+        | "after-delay"
+        | "while-scrolling"
     ```
 
     Types of triggers defined:
@@ -25310,6 +27663,7 @@ Trigger:
     * `mouse-enter` triggers when the user moves the mouse inside the shape (even if no mouse button is pressed)
     * `mouse-leave` triggers when the user moves the mouse outside the shape.
     * `after-delay` triggers after the `delay` time has passed even if no interaction from the user happens.
+    * `while-scrolling` goes back and forth with the scroll. It's only for boards and only with the `animate-to` action.
 
     Referenced by: Board, Boolean, Ellipse, Group, Image, Interaction, Path, Rectangle, ShapeBase, SvgRaw, Text, VariantContainer
   members: {}

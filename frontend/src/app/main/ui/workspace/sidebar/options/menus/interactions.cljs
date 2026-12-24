@@ -12,6 +12,7 @@
    [app.common.math :as mth]
    [app.common.types.page :as ctp]
    [app.common.types.shape-tree :as ctt]
+   [app.common.types.shape.easing :as ctse]
    [app.common.types.shape.interactions :as ctsi]
    [app.common.uuid :as uuid]
    [app.main.data.common :as dcm]
@@ -25,8 +26,10 @@
    [app.main.ui.ds.controls.checkbox :refer [checkbox*]]
    [app.main.ui.ds.controls.input :refer [input*]]
    [app.main.ui.ds.controls.numeric-input :refer [numeric-input*]]
+   [app.main.ui.ds.controls.select :refer [select*]]
    [app.main.ui.ds.foundations.assets.icon :as i]
    [app.main.ui.ds.product.empty-state :refer [empty-state*]]
+   [app.main.ui.workspace.sidebar.options.menus.easing :as easing]
    [app.util.dom :as dom]
    [app.util.i18n :as i18n :refer [tr]]
    [app.util.keyboard :as kbd]
@@ -330,8 +333,15 @@
         (mf/use-fn
          (mf/deps index update-interaction)
          (fn [event]
-           (let [value (keyword event)]
+           (when-let [value (easing/parse-easing-id event)]
              (update-interaction index #(ctsi/set-easing % value)))))
+
+        change-bounce
+        (mf/use-fn
+         (mf/deps index update-interaction)
+         (fn [value]
+           (when (number? value)
+             (update-interaction index #(ctsi/set-easing % (ctse/spring (/ value 100)))))))
 
         change-way
         (mf/use-fn
@@ -422,11 +432,16 @@
             (ctsi/allow-smart-animate? (:action-type interaction))
             (conj {:value :smart-animate :label (tr "workspace.options.interaction-animation-smart-animate")})))
 
-        easing-options [{:icon :easing-linear      :value :linear      :label (tr "workspace.options.interaction-easing-linear")}
-                        {:icon :easing-ease        :value :ease        :label (tr "workspace.options.interaction-easing-ease")}
-                        {:icon :easing-ease-in     :value :ease-in     :label (tr "workspace.options.interaction-easing-ease-in")}
-                        {:icon :easing-ease-out    :value :ease-out    :label (tr "workspace.options.interaction-easing-ease-out")}
-                        {:icon :easing-ease-in-out :value :ease-in-out :label (tr "workspace.options.interaction-easing-ease-in-out")}]]
+        easing
+        (-> interaction :animation :easing)
+
+        easing-options
+        (mf/with-memo [easing has-scroll-options?]
+          (let [own-option (easing/own-option easing)]
+            ;; The scroll says how much is done, so there is no time for a spring
+            (cond-> (easing/easing-options)
+              (not has-scroll-options?) (into (easing/spring-options))
+              (some? own-option)        (conj own-option))))]
 
     [:div {:class (stl/css :interaction-item)}
      [:> prototype-pill* {:title (event-type-name interaction)
@@ -525,11 +540,10 @@
              [:div {:class (stl/css :interaction-row-name)}
               (tr "workspace.options.interaction-easing")]]
             [:div {:class (stl/css :interaction-row-select)}
-             [:& select {:class (stl/css :easing-select)
-                         :dropdown-class (stl/css :dropdown-upwards)
-                         :default-value (-> interaction :animation :easing)
-                         :options easing-options
-                         :on-change change-easing}]]]])
+             [:> select* {:default-selected (easing/get-easing-id easing)
+                          :has-portal true
+                          :options easing-options
+                          :on-change change-easing}]]]])
 
         ;; Preserve scroll
         (when (ctsi/has-preserve-scroll interaction)
@@ -717,11 +731,22 @@
                [:div {:class (stl/css :interaction-row-name)}
                 (tr "workspace.options.interaction-easing")]]
               [:div {:class (stl/css :interaction-row-select)}
-               [:& select {:class (stl/css :easing-select)
-                           :dropdown-class (stl/css :dropdown-upwards)
-                           :default-value (-> interaction :animation :easing)
-                           :options easing-options
-                           :on-change change-easing}]]])
+               [:> select* {:default-selected (easing/get-easing-id easing)
+                            :has-portal true
+                            :options easing-options
+                            :on-change change-easing}]]])
+
+           (when (ctse/spring? easing)
+             [:div {:class (stl/css :interaction-row)}
+              [:div {:class (stl/css :interaction-row-label)}
+               [:div {:class (stl/css :interaction-row-name)}
+                (tr "workspace.options.motion.bounce")]]
+              [:div {:class (stl/css :interaction-row-input)}
+               [:> numeric-input* {:property (tr "workspace.options.motion.bounce")
+                                   :min 0
+                                   :max (* 100 ctse/max-bounce)
+                                   :on-change change-bounce
+                                   :value (mth/precision (* 100 (:bounce easing)) 2)}]]])
 
            ;; Offset effect
            (when (ctsi/has-offset-effect? interaction)

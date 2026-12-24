@@ -1,6 +1,9 @@
 {
   "interfaces": {
-    "ActiveUser": ["position", "zoom"],
+    "ActiveUser": [
+      "position",
+      "zoom"
+    ],
     "AnimateTo": [
       "animation",
       "destination",
@@ -9,7 +12,11 @@
       "scrollStart",
       "type"
     ],
-    "Blur": ["hidden", "id", "value"],
+    "Blur": [
+      "hidden",
+      "id",
+      "value"
+    ],
     "Board": [
       "addFlexLayout",
       "addGridLayout",
@@ -39,8 +46,17 @@
       "insertChild",
       "type"
     ],
-    "Bounds": ["height", "width", "x", "y"],
-    "CloseOverlay": ["animation", "destination", "type"],
+    "Bounds": [
+      "height",
+      "width",
+      "x",
+      "y"
+    ],
+    "CloseOverlay": [
+      "animation",
+      "destination",
+      "type"
+    ],
     "Color": [
       "color",
       "fileId",
@@ -51,9 +67,20 @@
       "opacity",
       "path"
     ],
-    "ColorShapeInfo": ["shapesInfo"],
-    "ColorShapeInfoEntry": ["index", "property", "shapeId"],
-    "Comment": ["content", "date", "remove", "user"],
+    "ColorShapeInfo": [
+      "shapesInfo"
+    ],
+    "ColorShapeInfoEntry": [
+      "index",
+      "property",
+      "shapeId"
+    ],
+    "Comment": [
+      "content",
+      "date",
+      "remove",
+      "user"
+    ],
     "CommentThread": [
       "board",
       "findComments",
@@ -82,7 +109,11 @@
       "verticalPadding",
       "verticalSizing"
     ],
-    "ContentRollback": ["fileIds", "pageIds", "shapeIds"],
+    "ContentRollback": [
+      "fileIds",
+      "pageIds",
+      "shapeIds"
+    ],
     "Context": [
       "activeUsers",
       "alignHorizontal",
@@ -128,7 +159,9 @@
       "waitForLayoutUpdate",
       "waitForSave"
     ],
-    "ContextGeometryUtils": ["center"],
+    "ContextGeometryUtils": [
+      "center"
+    ],
     "ContextTypesUtils": [
       "isBoard",
       "isBool",
@@ -142,9 +175,19 @@
       "isVariantComponent",
       "isVariantContainer"
     ],
-    "ContextUtils": ["geometry", "types"],
-    "Dissolve": ["duration", "easing", "type"],
-    "Ellipse": ["fills", "type"],
+    "ContextUtils": [
+      "geometry",
+      "types"
+    ],
+    "Dissolve": [
+      "duration",
+      "easing",
+      "type"
+    ],
+    "Ellipse": [
+      "fills",
+      "type"
+    ],
     "EventsMap": [
       "contentrollback",
       "contentsave",
@@ -157,7 +200,12 @@
       "themechange",
       "workspacechange"
     ],
-    "Export": ["scale", "skipChildren", "suffix", "type"],
+    "Export": [
+      "scale",
+      "skipChildren",
+      "suffix",
+      "type"
+    ],
     "File": [
       "export",
       "features",
@@ -169,7 +217,12 @@
       "saveVersion",
       "validate"
     ],
-    "FileValidationError": ["code", "hint", "pageId", "shapeId"],
+    "FileValidationError": [
+      "code",
+      "hint",
+      "pageId",
+      "shapeId"
+    ],
     "FileVersion": [
       "createdAt",
       "createdBy",
@@ -187,9 +240,21 @@
       "fillImage",
       "fillOpacity"
     ],
-    "Flags": ["naturalChildOrdering", "throwValidationErrors"],
-    "FlexLayout": ["appendChild", "dir", "wrap"],
-    "Flow": ["name", "page", "remove", "startingBoard"],
+    "Flags": [
+      "naturalChildOrdering",
+      "throwValidationErrors"
+    ],
+    "FlexLayout": [
+      "appendChild",
+      "dir",
+      "wrap"
+    ],
+    "Flow": [
+      "name",
+      "page",
+      "remove",
+      "startingBoard"
+    ],
     "Font": [
       "applyToRange",
       "applyToText",
@@ -208,8 +273,21 @@
       "findById",
       "findByName"
     ],
-    "FontVariant": ["fontStyle", "fontVariantId", "fontWeight", "name"],
-    "Gradient": ["endX", "endY", "startX", "startY", "stops", "type", "width"],
+    "FontVariant": [
+      "fontStyle",
+      "fontVariantId",
+      "fontWeight",
+      "name"
+    ],
+    "Gradient": [
+      "endX",
+      "endY",
+      "startX",
+      "startY",
+      "stops",
+      "type",
+      "width"
+    ],
     "GridLayout": [
       "addColumn",
       "addColumnAtIndex",
@@ -233,7 +311,11 @@
       "removeMask",
       "type"
     ],
-    "GuideColumn": ["display", "params", "type"],
+    "GuideColumn": [
+      "display",
+      "params",
+      "type"
+    ],
     "GuideColumnParams": [
       "color",
       "gutter",
@@ -242,10 +324,24 @@
       "size",
       "type"
     ],
-    "GuideRow": ["display", "params", "type"],
-    "GuideSquare": ["display", "params", "type"],
-    "GuideSquareParams": ["color", "size"],
-    "HistoryContext": ["undoBlockBegin", "undoBlockFinish"],
+    "GuideRow": [
+      "display",
+      "params",
+      "type"
+    ],
+    "GuideSquare": [
+      "display",
+      "params",
+      "type"
+    ],
+    "GuideSquareParams": [
+      "color",
+      "size"
+    ],
+    "HistoryContext": [
+      "undoBlockBegin",
+      "undoBlockFinish"
+    ],
     "ImageData": [
       "data",
       "height",
@@ -255,7 +351,13 @@
       "name",
       "width"
     ],
-    "Interaction": ["action", "delay", "remove", "shape", "trigger"],
+    "Interaction": [
+      "action",
+      "delay",
+      "remove",
+      "shape",
+      "trigger"
+    ],
     "LayoutCellProperties": [
       "areaName",
       "column",
@@ -319,7 +421,12 @@
       "local",
       "tokensSource"
     ],
-    "LibraryElement": ["id", "libraryId", "name", "path"],
+    "LibraryElement": [
+      "id",
+      "libraryId",
+      "name",
+      "path"
+    ],
     "LibrarySummary": [
       "id",
       "name",
@@ -348,15 +455,142 @@
       "variantProps",
       "variants"
     ],
-    "LocalStorage": ["getItem", "getKeys", "removeItem", "setItem"],
+    "LocalStorage": [
+      "getItem",
+      "getKeys",
+      "removeItem",
+      "setItem"
+    ],
+    "Motion": [
+      "amount",
+      "delay",
+      "direction",
+      "duration",
+      "easing",
+      "id",
+      "marquee",
+      "origin",
+      "range",
+      "repeat",
+      "stagger",
+      "targets",
+      "tokens",
+      "trigger"
+    ],
+    "MotionExport": [
+      "duration",
+      "frames",
+      "image",
+      "trigger",
+      "warnings"
+    ],
+    "MotionExportOptions": [
+      "moments",
+      "motionId",
+      "reducedMotion"
+    ],
+    "MotionFrameLayer": [
+      "id",
+      "layer",
+      "opacity",
+      "rotate",
+      "scale",
+      "x",
+      "y"
+    ],
+    "MotionLook": [
+      "fills",
+      "r1",
+      "r2",
+      "r3",
+      "r4",
+      "shadow",
+      "strokes"
+    ],
+    "MotionMarquee": [
+      "direction",
+      "gap",
+      "hoverSpeed",
+      "speed"
+    ],
+    "MotionPresetOptions": [
+      "bounce",
+      "delay",
+      "duration",
+      "easing",
+      "stagger"
+    ],
+    "MotionSpec": [
+      "motions",
+      "transitions",
+      "version"
+    ],
+    "MotionSpecItem": [
+      "amount",
+      "delay",
+      "direction",
+      "duration",
+      "easing",
+      "id",
+      "name",
+      "origin",
+      "owner",
+      "ownerId",
+      "range",
+      "repeat",
+      "stagger",
+      "targets",
+      "tokens",
+      "trigger",
+      "unsupported"
+    ],
+    "MotionSpecTransition": [
+      "duration",
+      "easing",
+      "from",
+      "fromId",
+      "shared",
+      "sharedIds",
+      "to",
+      "toId",
+      "trigger",
+      "triggerId"
+    ],
+    "MotionSplit": [
+      "by",
+      "each"
+    ],
+    "MotionSpring": [
+      "bounce",
+      "type"
+    ],
+    "MotionStep": [
+      "at",
+      "opacity",
+      "rotate",
+      "scale",
+      "x",
+      "y"
+    ],
+    "MotionTarget": [
+      "look",
+      "shape",
+      "split",
+      "steps"
+    ],
     "NavigateTo": [
       "animation",
       "destination",
       "preserveScrollPosition",
       "type"
     ],
-    "OpenOverlay": ["type"],
-    "OpenUrl": ["type", "url"],
+    "OpenOverlay": [
+      "type"
+    ],
+    "OpenUrl": [
+      "type",
+      "url"
+    ],
     "OverlayAction": [
       "addBackgroundOverlay",
       "animation",
@@ -383,10 +617,28 @@
       "root",
       "rulerGuides"
     ],
-    "Path": ["commands", "d", "fills", "type"],
-    "PathCommand": ["command", "params"],
-    "Penpot": ["closePlugin", "off", "on", "ui", "utils"],
-    "PenpotLocation": ["baseUrl", "href", "params"],
+    "Path": [
+      "commands",
+      "d",
+      "fills",
+      "type"
+    ],
+    "PathCommand": [
+      "command",
+      "params"
+    ],
+    "Penpot": [
+      "closePlugin",
+      "off",
+      "on",
+      "ui",
+      "utils"
+    ],
+    "PenpotLocation": [
+      "baseUrl",
+      "href",
+      "params"
+    ],
     "PenpotMgmt": [
       "createTeam",
       "getFile",
@@ -407,8 +659,13 @@
       "setPluginData",
       "setSharedPluginData"
     ],
-    "Point": ["x", "y"],
-    "PreviousScreen": ["type"],
+    "Point": [
+      "x",
+      "y"
+    ],
+    "PreviousScreen": [
+      "type"
+    ],
     "Project": [
       "createFile",
       "duplicate",
@@ -437,9 +694,22 @@
       "shared",
       "teamId"
     ],
-    "Push": ["direction", "duration", "easing", "type"],
-    "Rectangle": ["fills", "type"],
-    "RulerGuide": ["board", "orientation", "position", "remove"],
+    "Push": [
+      "direction",
+      "duration",
+      "easing",
+      "type"
+    ],
+    "Rectangle": [
+      "fills",
+      "type"
+    ],
+    "RulerGuide": [
+      "board",
+      "orientation",
+      "position",
+      "remove"
+    ],
     "Shadow": [
       "blur",
       "color",
@@ -452,6 +722,7 @@
     ],
     "ShapeBase": [
       "addInteraction",
+      "addMotionPreset",
       "applyToken",
       "backgroundBlur",
       "blendMode",
@@ -478,11 +749,13 @@
       "constraintsVertical",
       "detach",
       "export",
+      "exportMotion",
       "exports",
       "fills",
       "fixedWhenScrolling",
       "flipX",
       "flipY",
+      "getMotionSpec",
       "height",
       "hidden",
       "id",
@@ -523,8 +796,19 @@
       "x",
       "y"
     ],
-    "Slide": ["direction", "duration", "easing", "offsetEffect", "type", "way"],
-    "SmartAnimate": ["duration", "easing", "type"],
+    "Slide": [
+      "direction",
+      "duration",
+      "easing",
+      "offsetEffect",
+      "type",
+      "way"
+    ],
+    "SmartAnimate": [
+      "duration",
+      "easing",
+      "type"
+    ],
     "Stroke": [
       "strokeAlignment",
       "strokeCapEnd",
@@ -543,7 +827,9 @@
       "strokeWidthTop",
       "strokeWidthType"
     ],
-    "SvgRaw": ["type"],
+    "SvgRaw": [
+      "type"
+    ],
     "Team": [
       "createProject",
       "id",
@@ -593,7 +879,9 @@
       "textTransform",
       "verticalAlign"
     ],
-    "ToggleOverlay": ["type"],
+    "ToggleOverlay": [
+      "type"
+    ],
     "TokenBase": [
       "applyToSelected",
       "applyToShapes",
@@ -604,8 +892,16 @@
       "remove",
       "resolvedValueString"
     ],
-    "TokenBorderRadius": ["resolvedValue", "type", "value"],
-    "TokenBorderWidth": ["resolvedValue", "type", "value"],
+    "TokenBorderRadius": [
+      "resolvedValue",
+      "type",
+      "value"
+    ],
+    "TokenBorderWidth": [
+      "resolvedValue",
+      "type",
+      "value"
+    ],
     "TokenCatalog": [
       "addSet",
       "addTheme",
@@ -615,15 +911,51 @@
       "sets",
       "themes"
     ],
-    "TokenColor": ["resolvedValue", "type", "value"],
-    "TokenDimension": ["resolvedValue", "type", "value"],
-    "TokenFontFamilies": ["resolvedValue", "type", "value"],
-    "TokenFontSizes": ["resolvedValue", "type", "value"],
-    "TokenFontWeights": ["resolvedValue", "type", "value"],
-    "TokenLetterSpacing": ["resolvedValue", "type", "value"],
-    "TokenNumber": ["resolvedValue", "type", "value"],
-    "TokenOpacity": ["resolvedValue", "type", "value"],
-    "TokenRotation": ["resolvedValue", "type", "value"],
+    "TokenColor": [
+      "resolvedValue",
+      "type",
+      "value"
+    ],
+    "TokenDimension": [
+      "resolvedValue",
+      "type",
+      "value"
+    ],
+    "TokenFontFamilies": [
+      "resolvedValue",
+      "type",
+      "value"
+    ],
+    "TokenFontSizes": [
+      "resolvedValue",
+      "type",
+      "value"
+    ],
+    "TokenFontWeights": [
+      "resolvedValue",
+      "type",
+      "value"
+    ],
+    "TokenLetterSpacing": [
+      "resolvedValue",
+      "type",
+      "value"
+    ],
+    "TokenNumber": [
+      "resolvedValue",
+      "type",
+      "value"
+    ],
+    "TokenOpacity": [
+      "resolvedValue",
+      "type",
+      "value"
+    ],
+    "TokenRotation": [
+      "resolvedValue",
+      "type",
+      "value"
+    ],
     "TokenSet": [
       "active",
       "addToken",
@@ -636,7 +968,11 @@
       "tokens",
       "tokensByType"
     ],
-    "TokenShadow": ["resolvedValue", "type", "value"],
+    "TokenShadow": [
+      "resolvedValue",
+      "type",
+      "value"
+    ],
     "TokenShadowValue": [
       "blur",
       "color",
@@ -653,10 +989,26 @@
       "offsetY",
       "spread"
     ],
-    "TokenSizing": ["resolvedValue", "type", "value"],
-    "TokenSpacing": ["resolvedValue", "type", "value"],
-    "TokenTextCase": ["resolvedValue", "type", "value"],
-    "TokenTextDecoration": ["resolvedValue", "type", "value"],
+    "TokenSizing": [
+      "resolvedValue",
+      "type",
+      "value"
+    ],
+    "TokenSpacing": [
+      "resolvedValue",
+      "type",
+      "value"
+    ],
+    "TokenTextCase": [
+      "resolvedValue",
+      "type",
+      "value"
+    ],
+    "TokenTextDecoration": [
+      "resolvedValue",
+      "type",
+      "value"
+    ],
     "TokenTheme": [
       "active",
       "activeSets",
@@ -670,7 +1022,11 @@
       "removeSet",
       "toggleActive"
     ],
-    "TokenTypography": ["resolvedValue", "type", "value"],
+    "TokenTypography": [
+      "resolvedValue",
+      "type",
+      "value"
+    ],
     "TokenTypographyValue": [
       "fontFamilies",
       "fontSizes",
@@ -689,9 +1045,20 @@
       "textCase",
       "textDecoration"
     ],
-    "Track": ["type", "value"],
-    "User": ["avatarUrl", "color", "id", "name", "sessionId"],
-    "VariantContainer": ["variants"],
+    "Track": [
+      "type",
+      "value"
+    ],
+    "User": [
+      "avatarUrl",
+      "color",
+      "id",
+      "name",
+      "sessionId"
+    ],
+    "VariantContainer": [
+      "variants"
+    ],
     "Variants": [
       "addProperty",
       "addVariant",
@@ -711,7 +1078,12 @@
       "zoomReset",
       "zoomToFitAll"
     ],
-    "WorkspaceContext": ["fileId", "fileName", "status", "teamId"]
+    "WorkspaceContext": [
+      "fileId",
+      "fileName",
+      "status",
+      "teamId"
+    ]
   },
   "graph": {
     "ActiveUser": {
@@ -1303,6 +1675,30 @@
         "type": null,
         "array": false
       },
+      "motions": {
+        "decl": "ShapeBase",
+        "kind": "getset",
+        "type": "Motion",
+        "array": true
+      },
+      "addMotionPreset": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "Motion",
+        "array": false
+      },
+      "getMotionSpec": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "MotionSpec",
+        "array": false
+      },
+      "exportMotion": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "MotionExport",
+        "array": false
+      },
       "interactions": {
         "decl": "ShapeBase",
         "kind": "get",
@@ -1813,6 +2209,30 @@
         "decl": "ShapeBase",
         "kind": "method",
         "type": null,
+        "array": false
+      },
+      "motions": {
+        "decl": "ShapeBase",
+        "kind": "getset",
+        "type": "Motion",
+        "array": true
+      },
+      "addMotionPreset": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "Motion",
+        "array": false
+      },
+      "getMotionSpec": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "MotionSpec",
+        "array": false
+      },
+      "exportMotion": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "MotionExport",
         "array": false
       },
       "interactions": {
@@ -2608,7 +3028,7 @@
       "easing": {
         "decl": "Dissolve",
         "kind": "get",
-        "type": null,
+        "type": "MotionEasing",
         "array": false
       }
     },
@@ -3001,6 +3421,30 @@
         "decl": "ShapeBase",
         "kind": "method",
         "type": null,
+        "array": false
+      },
+      "motions": {
+        "decl": "ShapeBase",
+        "kind": "getset",
+        "type": "Motion",
+        "array": true
+      },
+      "addMotionPreset": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "Motion",
+        "array": false
+      },
+      "getMotionSpec": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "MotionSpec",
+        "array": false
+      },
+      "exportMotion": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "MotionExport",
         "array": false
       },
       "interactions": {
@@ -4281,6 +4725,30 @@
         "type": null,
         "array": false
       },
+      "motions": {
+        "decl": "ShapeBase",
+        "kind": "getset",
+        "type": "Motion",
+        "array": true
+      },
+      "addMotionPreset": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "Motion",
+        "array": false
+      },
+      "getMotionSpec": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "MotionSpec",
+        "array": false
+      },
+      "exportMotion": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "MotionExport",
+        "array": false
+      },
       "interactions": {
         "decl": "ShapeBase",
         "kind": "get",
@@ -4875,6 +5343,30 @@
         "decl": "ShapeBase",
         "kind": "method",
         "type": null,
+        "array": false
+      },
+      "motions": {
+        "decl": "ShapeBase",
+        "kind": "getset",
+        "type": "Motion",
+        "array": true
+      },
+      "addMotionPreset": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "Motion",
+        "array": false
+      },
+      "getMotionSpec": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "MotionSpec",
+        "array": false
+      },
+      "exportMotion": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "MotionExport",
         "array": false
       },
       "interactions": {
@@ -5900,6 +6392,568 @@
         "array": true
       }
     },
+    "Motion": {
+      "id": {
+        "decl": "Motion",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "trigger": {
+        "decl": "Motion",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "duration": {
+        "decl": "Motion",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "delay": {
+        "decl": "Motion",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "easing": {
+        "decl": "Motion",
+        "kind": "getset",
+        "type": "MotionEasing",
+        "array": false
+      },
+      "tokens": {
+        "decl": "Motion",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "origin": {
+        "decl": "Motion",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "stagger": {
+        "decl": "Motion",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "amount": {
+        "decl": "Motion",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "repeat": {
+        "decl": "Motion",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "range": {
+        "decl": "Motion",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "direction": {
+        "decl": "Motion",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "marquee": {
+        "decl": "Motion",
+        "kind": "getset",
+        "type": "MotionMarquee",
+        "array": false
+      },
+      "targets": {
+        "decl": "Motion",
+        "kind": "getset",
+        "type": "MotionTarget",
+        "array": true
+      }
+    },
+    "MotionExport": {
+      "image": {
+        "decl": "MotionExport",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "trigger": {
+        "decl": "MotionExport",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "duration": {
+        "decl": "MotionExport",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "frames": {
+        "decl": "MotionExport",
+        "kind": "getset",
+        "type": null,
+        "array": true
+      },
+      "warnings": {
+        "decl": "MotionExport",
+        "kind": "getset",
+        "type": null,
+        "array": true
+      }
+    },
+    "MotionExportOptions": {
+      "motionId": {
+        "decl": "MotionExportOptions",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "moments": {
+        "decl": "MotionExportOptions",
+        "kind": "getset",
+        "type": null,
+        "array": true
+      },
+      "reducedMotion": {
+        "decl": "MotionExportOptions",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      }
+    },
+    "MotionFrameLayer": {
+      "id": {
+        "decl": "MotionFrameLayer",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "layer": {
+        "decl": "MotionFrameLayer",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "x": {
+        "decl": "MotionFrameLayer",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "y": {
+        "decl": "MotionFrameLayer",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "scale": {
+        "decl": "MotionFrameLayer",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "rotate": {
+        "decl": "MotionFrameLayer",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "opacity": {
+        "decl": "MotionFrameLayer",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      }
+    },
+    "MotionLook": {
+      "fills": {
+        "decl": "MotionLook",
+        "kind": "getset",
+        "type": "Fill",
+        "array": true
+      },
+      "strokes": {
+        "decl": "MotionLook",
+        "kind": "getset",
+        "type": "Stroke",
+        "array": true
+      },
+      "shadow": {
+        "decl": "MotionLook",
+        "kind": "getset",
+        "type": "Shadow",
+        "array": true
+      },
+      "r1": {
+        "decl": "MotionLook",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "r2": {
+        "decl": "MotionLook",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "r3": {
+        "decl": "MotionLook",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "r4": {
+        "decl": "MotionLook",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      }
+    },
+    "MotionMarquee": {
+      "direction": {
+        "decl": "MotionMarquee",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "speed": {
+        "decl": "MotionMarquee",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "gap": {
+        "decl": "MotionMarquee",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "hoverSpeed": {
+        "decl": "MotionMarquee",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      }
+    },
+    "MotionPresetOptions": {
+      "duration": {
+        "decl": "MotionPresetOptions",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "delay": {
+        "decl": "MotionPresetOptions",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "stagger": {
+        "decl": "MotionPresetOptions",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "easing": {
+        "decl": "MotionPresetOptions",
+        "kind": "getset",
+        "type": "MotionEasing",
+        "array": false
+      },
+      "bounce": {
+        "decl": "MotionPresetOptions",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      }
+    },
+    "MotionSpec": {
+      "version": {
+        "decl": "MotionSpec",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "motions": {
+        "decl": "MotionSpec",
+        "kind": "getset",
+        "type": "MotionSpecItem",
+        "array": true
+      },
+      "transitions": {
+        "decl": "MotionSpec",
+        "kind": "getset",
+        "type": "MotionSpecTransition",
+        "array": true
+      }
+    },
+    "MotionSpecItem": {
+      "id": {
+        "decl": "MotionSpecItem",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "name": {
+        "decl": "MotionSpecItem",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "ownerId": {
+        "decl": "MotionSpecItem",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "owner": {
+        "decl": "MotionSpecItem",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "trigger": {
+        "decl": "MotionSpecItem",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "duration": {
+        "decl": "MotionSpecItem",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "delay": {
+        "decl": "MotionSpecItem",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "stagger": {
+        "decl": "MotionSpecItem",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "easing": {
+        "decl": "MotionSpecItem",
+        "kind": "getset",
+        "type": "MotionEasing",
+        "array": false
+      },
+      "tokens": {
+        "decl": "MotionSpecItem",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "origin": {
+        "decl": "MotionSpecItem",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "amount": {
+        "decl": "MotionSpecItem",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "repeat": {
+        "decl": "MotionSpecItem",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "range": {
+        "decl": "MotionSpecItem",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "direction": {
+        "decl": "MotionSpecItem",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "targets": {
+        "decl": "MotionSpecItem",
+        "kind": "getset",
+        "type": null,
+        "array": true
+      },
+      "unsupported": {
+        "decl": "MotionSpecItem",
+        "kind": "getset",
+        "type": null,
+        "array": true
+      }
+    },
+    "MotionSpecTransition": {
+      "fromId": {
+        "decl": "MotionSpecTransition",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "from": {
+        "decl": "MotionSpecTransition",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "toId": {
+        "decl": "MotionSpecTransition",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "to": {
+        "decl": "MotionSpecTransition",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "triggerId": {
+        "decl": "MotionSpecTransition",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "trigger": {
+        "decl": "MotionSpecTransition",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "duration": {
+        "decl": "MotionSpecTransition",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "easing": {
+        "decl": "MotionSpecTransition",
+        "kind": "getset",
+        "type": "MotionEasing",
+        "array": false
+      },
+      "shared": {
+        "decl": "MotionSpecTransition",
+        "kind": "getset",
+        "type": null,
+        "array": true
+      },
+      "sharedIds": {
+        "decl": "MotionSpecTransition",
+        "kind": "getset",
+        "type": null,
+        "array": true
+      }
+    },
+    "MotionSplit": {
+      "by": {
+        "decl": "MotionSplit",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "each": {
+        "decl": "MotionSplit",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      }
+    },
+    "MotionSpring": {
+      "type": {
+        "decl": "MotionSpring",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "bounce": {
+        "decl": "MotionSpring",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      }
+    },
+    "MotionStep": {
+      "at": {
+        "decl": "MotionStep",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "x": {
+        "decl": "MotionStep",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "y": {
+        "decl": "MotionStep",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "scale": {
+        "decl": "MotionStep",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "rotate": {
+        "decl": "MotionStep",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "opacity": {
+        "decl": "MotionStep",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      }
+    },
+    "MotionTarget": {
+      "shape": {
+        "decl": "MotionTarget",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "steps": {
+        "decl": "MotionTarget",
+        "kind": "getset",
+        "type": "MotionStep",
+        "array": true
+      },
+      "look": {
+        "decl": "MotionTarget",
+        "kind": "getset",
+        "type": "MotionLook",
+        "array": false
+      },
+      "split": {
+        "decl": "MotionTarget",
+        "kind": "getset",
+        "type": "MotionSplit",
+        "array": false
+      }
+    },
     "NavigateTo": {
       "type": {
         "decl": "NavigateTo",
@@ -6575,6 +7629,30 @@
         "decl": "ShapeBase",
         "kind": "method",
         "type": null,
+        "array": false
+      },
+      "motions": {
+        "decl": "ShapeBase",
+        "kind": "getset",
+        "type": "Motion",
+        "array": true
+      },
+      "addMotionPreset": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "Motion",
+        "array": false
+      },
+      "getMotionSpec": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "MotionSpec",
+        "array": false
+      },
+      "exportMotion": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "MotionExport",
         "array": false
       },
       "interactions": {
@@ -7272,7 +8350,7 @@
       "easing": {
         "decl": "Push",
         "kind": "get",
-        "type": null,
+        "type": "MotionEasing",
         "array": false
       }
     },
@@ -7665,6 +8743,30 @@
         "decl": "ShapeBase",
         "kind": "method",
         "type": null,
+        "array": false
+      },
+      "motions": {
+        "decl": "ShapeBase",
+        "kind": "getset",
+        "type": "Motion",
+        "array": true
+      },
+      "addMotionPreset": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "Motion",
+        "array": false
+      },
+      "getMotionSpec": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "MotionSpec",
+        "array": false
+      },
+      "exportMotion": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "MotionExport",
         "array": false
       },
       "interactions": {
@@ -8207,6 +9309,30 @@
         "type": null,
         "array": false
       },
+      "motions": {
+        "decl": "ShapeBase",
+        "kind": "getset",
+        "type": "Motion",
+        "array": true
+      },
+      "addMotionPreset": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "Motion",
+        "array": false
+      },
+      "getMotionSpec": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "MotionSpec",
+        "array": false
+      },
+      "exportMotion": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "MotionExport",
+        "array": false
+      },
       "interactions": {
         "decl": "ShapeBase",
         "kind": "get",
@@ -8320,7 +9446,7 @@
       "easing": {
         "decl": "Slide",
         "kind": "get",
-        "type": null,
+        "type": "MotionEasing",
         "array": false
       }
     },
@@ -8340,7 +9466,7 @@
       "easing": {
         "decl": "SmartAnimate",
         "kind": "get",
-        "type": null,
+        "type": "MotionEasing",
         "array": false
       }
     },
@@ -8831,6 +9957,30 @@
         "decl": "ShapeBase",
         "kind": "method",
         "type": null,
+        "array": false
+      },
+      "motions": {
+        "decl": "ShapeBase",
+        "kind": "getset",
+        "type": "Motion",
+        "array": true
+      },
+      "addMotionPreset": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "Motion",
+        "array": false
+      },
+      "getMotionSpec": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "MotionSpec",
+        "array": false
+      },
+      "exportMotion": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "MotionExport",
         "array": false
       },
       "interactions": {
@@ -9453,6 +10603,30 @@
         "decl": "ShapeBase",
         "kind": "method",
         "type": null,
+        "array": false
+      },
+      "motions": {
+        "decl": "ShapeBase",
+        "kind": "getset",
+        "type": "Motion",
+        "array": true
+      },
+      "addMotionPreset": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "Motion",
+        "array": false
+      },
+      "getMotionSpec": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "MotionSpec",
+        "array": false
+      },
+      "exportMotion": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "MotionExport",
         "array": false
       },
       "interactions": {
@@ -11771,6 +12945,30 @@
         "type": null,
         "array": false
       },
+      "motions": {
+        "decl": "ShapeBase",
+        "kind": "getset",
+        "type": "Motion",
+        "array": true
+      },
+      "addMotionPreset": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "Motion",
+        "array": false
+      },
+      "getMotionSpec": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "MotionSpec",
+        "array": false
+      },
+      "exportMotion": {
+        "decl": "ShapeBase",
+        "kind": "method",
+        "type": "MotionExport",
+        "array": false
+      },
       "interactions": {
         "decl": "ShapeBase",
         "kind": "get",
@@ -11996,7 +13194,12 @@
       }
     },
     "Animation": {
-      "variants": ["Dissolve", "Slide", "Push", "SmartAnimate"],
+      "variants": [
+        "Dissolve",
+        "Slide",
+        "Push",
+        "SmartAnimate"
+      ],
       "discriminant": {
         "field": "type",
         "map": {
@@ -12008,13 +13211,28 @@
       }
     },
     "Guide": {
-      "variants": ["GuideColumn", "GuideRow", "GuideSquare"],
+      "variants": [
+        "GuideColumn",
+        "GuideRow",
+        "GuideSquare"
+      ],
       "discriminant": {
         "field": "type",
         "map": {
           "column": "GuideColumn",
           "row": "GuideRow",
           "square": "GuideSquare"
+        }
+      }
+    },
+    "MotionEasing": {
+      "variants": [
+        "MotionSpring"
+      ],
+      "discriminant": {
+        "field": "type",
+        "map": {
+          "spring": "MotionSpring"
         }
       }
     },
@@ -12089,7 +13307,10 @@
       }
     },
     "TokenValueString": {
-      "variants": ["TokenShadowValueString", "TokenTypographyValueString"],
+      "variants": [
+        "TokenShadowValueString",
+        "TokenTypographyValueString"
+      ],
       "discriminant": null
     }
   }
