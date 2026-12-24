@@ -247,21 +247,23 @@
   (let [interactions (->> (:interactions shape)
                           (filter #(or (= (:event-type %) :click)
                                        (= (:event-type %) :mouse-press))))
-        touch?       (motion/touch? event)]
+        ;; With a finger or in a drag it's a click only if it goes up there
+        wait?        (or (motion/touch? event) (motion/in-drag? event))]
     (when (and (seq interactions) (not (going-away? event)))
       (dom/stop-propagation event)
-      (when touch?
+      (when wait?
         (vreset! touched {:shape-id (:id shape)
                           :place (motion/get-place event)}))
       (doseq [interaction interactions]
-        (when-not (and touch? (= (:event-type interaction) :click))
+        (when-not (and wait? (= (:event-type interaction) :click))
           (activate-interaction interaction shape base-frame frame-offset objects overlays))))))
 
 (defn- on-tap
-  "The click of a finger is when it goes up, if it's still in the same place."
+  "The click of a finger, or in a drag, is when it goes up, if it's still in the
+  same place."
   [event shape base-frame frame-offset objects overlays]
   (let [{:keys [shape-id place]} @touched]
-    (when (and (motion/touch? event)
+    (when (and (some? shape-id)
                (= shape-id (:id shape)))
       (vreset! touched nil)
       (when (and (motion/tap? place (motion/get-place event))
@@ -281,6 +283,14 @@
     (dom/prevent-default event)
     (dom/stop-propagation event)
     (activate-clicks shape base-frame frame-offset objects overlays)))
+
+(defn- on-drag-key-down
+  [event player shape-id]
+  (when (and (identical? (dom/get-target event) (dom/get-current-target event))
+             (or (kbd/enter? event) (kbd/space? event)))
+    (dom/prevent-default event)
+    (dom/stop-propagation event)
+    (motion/complete-drags player shape-id)))
 
 (defn- on-pointer-up
   [event shape base-frame frame-offset objects overlays]
@@ -439,6 +449,7 @@
           shape-id           (:id shape)
           player             (mf/use-ctx motion/player-ctx)
           owner?             (motion/owner? player shape-id)
+          drag-owner?        (motion/drag-owner? player shape-id)
           clickable?         (ctsi/actionable? interactions)
           ;; The copies of a marquee can be clicked, but only the drawn layer
           ;; has the focus and starts by itself
@@ -492,7 +503,11 @@
 
           on-key-down
           (mf/use-fn (mf/deps shape base-frame frame-offset all-objects)
-                     #(on-key-down % shape base-frame frame-offset all-objects overlays))]
+                     #(on-key-down % shape base-frame frame-offset all-objects overlays))
+
+          on-drag-key-down
+          (mf/use-fn (mf/deps player shape-id)
+                     #(on-drag-key-down % player shape-id))]
 
       (mf/with-effect []
         (when-not copy?
@@ -501,9 +516,10 @@
 
       (if-not svg-element?
         [:> shape-container {:shape shape
-                             :cursor (when clickable? "pointer")
+                             :cursor (cond clickable? "pointer" drag-owner? "grab")
                              :data-motion-owner (when owner? (str shape-id))
-                             :tab-index (when (and (or owner? clickable?) (not copy?)) 0)
+                             :data-motion-drag (when drag-owner? (str shape-id))
+                             :tab-index (when (and (or owner? drag-owner? clickable?) (not copy?)) 0)
                              :on-pointer-down on-pointer-down
                              :on-pointer-up on-pointer-up
                              :on-pointer-cancel on-pointer-cancel
@@ -511,9 +527,9 @@
                              :on-pointer-leave on-pointer-leave
                              :on-focus (when owner? on-focus)
                              :on-blur (when owner? on-blur)
-                             :on-key-down (when clickable? on-key-down)}
+                             :on-key-down (cond clickable? on-key-down drag-owner? on-drag-key-down)}
 
-         (when (or owner? (motion/watched? player shape-id))
+         (when (or owner? drag-owner? (motion/watched? player shape-id))
            [:> motion/hit-area* {:shape shape
                                  :transform (gsh/transform-str shape)}])
 

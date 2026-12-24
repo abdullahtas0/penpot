@@ -221,6 +221,56 @@ test("A motion can move like a spring", async ({ page }) => {
   await expect(curve("Linear")).toBeVisible();
 });
 
+test("A motion can follow the pointer", async ({ page }) => {
+  const { menu } = await openBoard(page);
+  await addMotion(menu);
+  const select = (name) => menu.getByRole("combobox").filter({ hasText: name });
+  await select("Hover").click();
+  await page.getByRole("option", { name: "When it is dragged" }).click();
+  await expect(menu.getByText("1 layer · 160 px")).toBeVisible();
+  await expect(field(menu, "X, End")).toHaveValue("160");
+
+  // The layer goes with the pointer
+  await fill(field(menu, "Distance"), "-240");
+  await expect(field(menu, "X, End")).toHaveValue("-240");
+  await select("Horizontal").click();
+  await page.getByRole("option", { name: "Vertical" }).click();
+  await expect(field(menu, "Y, End")).toHaveValue("-240");
+  await expect(field(menu, "X, End")).toHaveValue("0");
+
+  // Only the springs can go on with its speed
+  await select("Spring").click();
+  await expect(page.getByRole("option", { name: "Ease out" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await menu.getByRole("button", { name: "More", exact: true }).click();
+  await select("None").click();
+  await page.getByRole("option", { name: "Light" }).click();
+  await expect(menu.getByText("Only the apps can vibrate")).toBeVisible();
+});
+
+test("A drag can stop in some places", async ({ page }) => {
+  const { menu } = await openBoard(page);
+  await addEffect(menu, "Bottom sheet");
+  await expect(menu.getByText("1 layer · 320 px")).toBeVisible();
+  await menu.getByRole("button", { name: "Edit motion" }).click();
+
+  const stops = field(menu, "Stops %");
+  await expect(stops).toHaveValue("0, 50, 100");
+  await fill(stops, "100 0, 40");
+  await expect(stops).toHaveValue("0, 40, 100");
+  // It needs two
+  await fill(stops, "30");
+  await expect(stops).toHaveValue("0, 40, 100");
+
+  await menu
+    .getByRole("combobox")
+    .filter({ hasText: "Go to the nearest stop" })
+    .click();
+  await page.getByRole("option", { name: "Go back" }).click();
+  await expect(stops).toHaveCount(0);
+});
+
 test("An effect can be a spring", async ({ page }) => {
   const { menu } = await openBoard(page);
   await addEffect(menu, "Pop in");

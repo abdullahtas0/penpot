@@ -197,7 +197,21 @@ desc: This Penpot user guide explains how to prototype interactions, connect boa
   <li><strong>When it appears</strong>: when the layer enters the screen, once or every time.</li>
   <li><strong>While scrolling</strong>: the scroll moves it forward and back.</li>
   <li><strong>In a loop</strong>: it never stops, and it rests while nobody can see it.</li>
+  <li><strong>When it is dragged</strong>: the layer goes with the pointer or the finger.</li>
 </ul>
+
+<h3 id="prototyping-motion-springs">Springs</h3>
+<p>A spring makes the layers arrive as real things do. Choose <strong>Spring, smooth</strong>, <strong>Spring, snappy</strong> or <strong>Spring, bouncy</strong> at the curve of a motion, or change its <strong>Bounce %</strong>: with 0 the layer stops in its place, and with more it goes past it and comes back. The duration says how quick the spring is, and the layer can need a bit more to be still. The animations of the interactions can have springs too.</p>
+
+<h3 id="prototyping-motion-drag">Drag</h3>
+<p>The layer follows the finger along the <strong>Direction</strong> that you choose. The <strong>Distance</strong> is what the finger does from the start of the motion to its end; a negative one goes up or to the left. Out of there the layer is held back.</p>
+<p><strong>On release</strong>, the layer can:</p>
+<ul>
+  <li><strong>Go back</strong> to its place.</li>
+  <li><strong>Stay after the half</strong>, or go back if it did less. A quick throw also takes it to the end.</li>
+  <li><strong>Go to the nearest stop</strong>. The stops are parts of the way, for example 0, 50 and 100.</li>
+</ul>
+<p>The page still scrolls in the other direction. With the keyboard, Enter takes the layer to its next stop. The <strong>Vibration</strong> is only for the apps: it goes with the data of the motion, but the View mode doesn't play it.</p>
 
 <h3 id="prototyping-motion-effects">Effects</h3>
 <ul>
@@ -205,6 +219,8 @@ desc: This Penpot user guide explains how to prototype interactions, connect boa
   <li><strong>Fade up</strong>, <strong>Fade in</strong> and <strong>Scale in</strong>, for the layers that appear.</li>
   <li><strong>Word by word</strong> and <strong>Letter by letter</strong>, only for texts.</li>
   <li><strong>Parallax</strong>, for the scroll.</li>
+  <li><strong>Spring up</strong> and <strong>Pop in</strong>, for the layers that appear with a spring.</li>
+  <li><strong>Swipe card</strong>, <strong>Bottom sheet</strong> and <strong>Pull down</strong>, to drag them.</li>
   <li><strong>Float</strong> and <strong>Spin</strong>, that never stop.</li>
   <li><strong>Marquee</strong>, only for boards: their layers go around without a gap. Turn on “Clip content” in the board.</li>
 </ul>
@@ -217,9 +233,13 @@ desc: This Penpot user guide explains how to prototype interactions, connect boa
 
 <h3 id="prototyping-motion-code">Code</h3>
 <p>The Code tab of the inspect mode gives the CSS of the hovers, presses and loops. A <strong>JS</strong> section with a small script, that needs no library, is shown when the board has motions that CSS can't play.</p>
+<p><strong>Motion JSON</strong> has all the motions and the animated transitions as data, to write them in an app made with Flutter, SwiftUI or Compose. The duration and the bounce of a spring mean the same there.</p>
+
+<h3 id="prototyping-motion-device">See it in a phone</h3>
+<p>At the View mode, <strong>Device</strong> puts the board inside a phone or a tablet. The choice is part of the link. If you open the link in a phone, the board uses the whole screen.</p>
 
 <h3 id="prototyping-motion-accessibility">Reduced motion</h3>
-<p>If the system of the visitor asks for less motion, the changes are immediate, nothing plays by itself and all the content can be seen. The exported code does the same.</p>
+<p>If the system of the visitor asks for less motion, the changes are immediate, nothing plays by itself and all the content can be seen. The layers can still be dragged, but they go to their place at once. The exported code does the same.</p>
 
 <h3 id="prototyping-motion-limits">Limits</h3>
 <ul>

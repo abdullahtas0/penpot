@@ -18,7 +18,7 @@
 
 (def ^:private motion-attrs
   [:id :trigger :duration :delay :stagger :easing :tokens :origin :amount :repeat
-   :range :direction])
+   :range :direction :drag :haptic])
 
 (defn- get-name
   "Two motions of the same layer can have the same trigger, so from the second

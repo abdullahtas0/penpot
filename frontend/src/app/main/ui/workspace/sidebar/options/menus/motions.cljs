@@ -25,6 +25,7 @@
    [app.main.ui.ds.buttons.button :refer [button*]]
    [app.main.ui.ds.buttons.icon-button :refer [icon-button*]]
    [app.main.ui.ds.controls.combobox :refer [combobox*]]
+   [app.main.ui.ds.controls.input :refer [input*]]
    [app.main.ui.ds.controls.numeric-input :refer [numeric-input*]]
    [app.main.ui.ds.controls.select :refer [select*]]
    [app.main.ui.ds.foundations.assets.icon :as i]
@@ -35,6 +36,7 @@
    [app.main.ui.workspace.sidebar.options.rows.shadow-row :refer [shadow-row*]]
    [app.util.dom :as dom]
    [app.util.i18n :as i18n :refer [tr]]
+   [app.util.keyboard :as kbd]
    [cuerdas.core :as str]
    [rumext.v2 :as mf]))
 
@@ -44,7 +46,27 @@
    {:id "press" :label (tr "workspace.options.motion.trigger-press")}
    {:id "appear" :label (tr "workspace.options.motion.trigger-appear")}
    {:id "scroll" :label (tr "workspace.options.motion.trigger-scroll")}
-   {:id "loop" :label (tr "workspace.options.motion.trigger-loop")}])
+   {:id "loop" :label (tr "workspace.options.motion.trigger-loop")}
+   {:id "drag" :label (tr "workspace.options.motion.trigger-drag")}])
+
+(defn- axis-options
+  []
+  [{:id "x" :label (tr "workspace.options.motion.drag-axis-x")}
+   {:id "y" :label (tr "workspace.options.motion.drag-axis-y")}])
+
+(defn- release-options
+  []
+  [{:id "back" :label (tr "workspace.options.motion.release-back")}
+   {:id "stay" :label (tr "workspace.options.motion.release-stay")}
+   {:id "snaps" :label (tr "workspace.options.motion.release-snaps")}])
+
+(defn- haptic-options
+  []
+  [{:id "none" :label (tr "workspace.options.motion.haptic-none")}
+   {:id "light" :label (tr "workspace.options.motion.haptic-light")}
+   {:id "medium" :label (tr "workspace.options.motion.haptic-medium")}
+   {:id "heavy" :label (tr "workspace.options.motion.haptic-heavy")}
+   {:id "selection" :label (tr "workspace.options.motion.haptic-selection")}])
 
 (defn- direction-options
   []
@@ -92,10 +114,13 @@
     :parallax    (tr "workspace.options.motion.preset-parallax")
     :float       (tr "workspace.options.motion.preset-float")
     :spin        (tr "workspace.options.motion.preset-spin")
-    :marquee     (tr "workspace.options.motion.preset-marquee")))
+    :marquee     (tr "workspace.options.motion.preset-marquee")
+    :swipe-card  (tr "workspace.options.motion.preset-swipe-card")
+    :bottom-sheet (tr "workspace.options.motion.preset-bottom-sheet")
+    :pull-down   (tr "workspace.options.motion.preset-pull-down")))
 
 (defn- get-timing
-  "How long the motion is, that for a scroll or a marquee is not time."
+  "How long the motion is, that for a scroll, a marquee or a drag is not time."
   [{:keys [trigger duration marquee] :as motion}]
   (cond
     (= :scroll trigger)
@@ -104,6 +129,9 @@
 
     (some? marquee)
     (dm/str (:speed marquee) " px/s")
+
+    (= :drag trigger)
+    (dm/str (mth/precision (abs (dm/get-in motion [:drag :distance])) 2) " px")
 
     :else
     (dm/str duration " ms")))
@@ -116,9 +144,10 @@
   [{:keys [trigger easing tokens]} curve-tokens]
   (let [token-name (:easing tokens)
         own-option (easing/own-option easing)]
-    (cond-> (into (cond-> (easing/easing-options)
-                    (not= :scroll trigger)
-                    (into (easing/spring-options)))
+    (cond-> (into (case trigger
+                    :scroll (easing/easing-options)
+                    :drag   (easing/spring-options)
+                    (into (easing/easing-options) (easing/spring-options)))
                   (comp (filter #(some? (:resolved-value %)))
                         (map (fn [{:keys [name]}]
                                {:id (dm/str token-prefix name) :label name})))
@@ -503,12 +532,120 @@
        [:p {:class (stl/css :info)}
         (tr "workspace.options.motion.marquee-clip-info")])]))
 
+(defn- format-snaps
+  [snaps]
+  (str/join ", " (map #(mth/precision (* 100 %) 2) snaps)))
+
+(defn- parse-snaps
+  "The stops that somebody wrote, or nothing if they can't be used."
+  [text]
+  (let [values (->> (str/split text #"[\s,;%]+")
+                    (remove str/blank?)
+                    (map parse-double))]
+    (when (and (<= 2 (count values) 5)
+               (every? #(and (some? %) (<= 0 % 100)) values)
+               (apply distinct? values))
+      (mapv #(/ % 100) (sort values)))))
+
+(mf/defc snaps-field*
+  {::mf/private true}
+  [{:keys [snaps on-change]}]
+  (let [current (format-snaps snaps)
+
+        handle-blur
+        (mf/use-fn
+         (mf/deps current on-change)
+         (fn [event]
+           (let [node   (dom/get-target event)
+                 text   (dom/get-value node)
+                 values (parse-snaps text)]
+             (cond
+               (nil? values)                    (dom/set-value! node current)
+               (= current (format-snaps values)) (dom/set-value! node current)
+               :else                            (on-change :snaps values)))))
+
+        handle-key-down
+        (mf/use-fn
+         (fn [event]
+           (when (kbd/enter? event)
+             (dom/blur! (dom/get-target event)))))]
+
+    [:> input* {:key current
+                :aria-label (tr "workspace.options.motion.snaps")
+                :default-value current
+                :on-blur handle-blur
+                :on-key-down handle-key-down}]))
+
+(mf/defc drag-fields*
+  "Where the pointer can take the layers, and where they stay."
+  {::mf/private true}
+  [{:keys [drag on-change]}]
+  (let [snaps (:snaps drag)
+
+        change-axis
+        (mf/use-fn (mf/deps on-change) #(on-change :axis (keyword %)))
+
+        change-distance
+        (mf/use-fn
+         (mf/deps on-change)
+         (fn [value]
+           (when (and (number? value) (not (zero? value)))
+             (on-change :distance value))))
+
+        change-release
+        (mf/use-fn
+         (mf/deps on-change)
+         (fn [value]
+           (if (= "snaps" value)
+             (on-change :snaps ctsm/default-snaps)
+             (on-change :release (keyword value)))))]
+
+    [:*
+     [:> row* {:label (tr "workspace.options.motion.drag-axis")}
+      [:> select* {:default-selected (d/name (:axis drag))
+                   :has-portal true
+                   :options (axis-options)
+                   :on-change change-axis}]]
+     [:> row* {:label (tr "workspace.options.motion.drag-distance")}
+      [:> numeric-input* {:property (tr "workspace.options.motion.drag-distance")
+                          :min -10000
+                          :max 10000
+                          :on-change change-distance
+                          :value (:distance drag)}]]
+     [:> row* {:label (tr "workspace.options.motion.release")}
+      [:> select* {:default-selected (if (some? snaps) "snaps" (d/name (:release drag)))
+                   :has-portal true
+                   :options (release-options)
+                   :on-change change-release}]]
+     (when (some? snaps)
+       [:> row* {:label (tr "workspace.options.motion.snaps")}
+        [:> snaps-field* {:snaps snaps
+                          :on-change on-change}]])]))
+
+(mf/defc haptic-fields*
+  {::mf/private true}
+  [{:keys [haptic on-change]}]
+  (let [change-haptic
+        (mf/use-fn
+         (mf/deps on-change)
+         #(on-change (when (not= "none" %) (keyword %))))]
+    [:*
+     [:> row* {:label (tr "workspace.options.motion.haptic")}
+      [:> select* {:default-selected (d/name (or haptic :none))
+                   :has-portal true
+                   :options (haptic-options)
+                   :on-change change-haptic}]]
+     (when (some? haptic)
+       [:p {:class (stl/css :info)}
+        (tr "workspace.options.motion.haptic-info")])]))
+
 (mf/defc motion-item*
   {::mf/private true}
   [{:keys [shape-id motion objects is-first is-last]}]
   (let [motion-id (:id motion)
         targets   (:targets motion)
         scroll?   (= :scroll (:trigger motion))
+        drag      (:drag motion)
         marquee   (:marquee motion)
         [range-start range-end] (get motion :range ctsm/default-range)
 
@@ -623,6 +760,17 @@
         change-marquee
         (mf/use-fn (mf/deps update-motion) #(update-motion assoc-in [:marquee %1] %2))
 
+        change-drag
+        (mf/use-fn (mf/deps update-motion) (partial update-motion ctsm/set-drag-value))
+
+        change-haptic
+        (mf/use-fn
+         (mf/deps update-motion)
+         (fn [haptic]
+           (if (some? haptic)
+             (update-motion assoc :haptic haptic)
+             (update-motion dissoc :haptic))))
+
         change-look
         (mf/use-fn (mf/deps update-motion) (partial update-motion ctsm/update-look))
 
@@ -658,6 +806,10 @@
                       :has-portal true
                       :options (trigger-options)
                       :on-change change-trigger}]]
+
+        (when (some? drag)
+          [:> drag-fields* {:drag drag
+                            :on-change change-drag}])
 
         (when-not (or scroll? marquee)
           [:> row* {:label (tr "workspace.options.interaction-duration")}
@@ -741,7 +893,7 @@
                                   :on-change change-amount
                                   :value (mth/precision (* 100 (get motion :amount ctsm/default-amount)) 2)}]])
            (cond
-             (some? marquee)
+             (or (some? marquee) (some? drag))
              nil
 
              scroll?
@@ -775,6 +927,9 @@
                                    :max 60000
                                    :on-change change-stagger
                                    :value (get motion :stagger 0)}]]])
+           (when (ctsm/can-have-haptic? (:trigger motion))
+             [:> haptic-fields* {:haptic (:haptic motion)
+                                 :on-change change-haptic}])
            (when (nil? marquee)
              [:> row* {:label (tr "workspace.options.motion.origin")}
               [:> select* {:default-selected (d/name (:origin motion))

@@ -8530,12 +8530,56 @@ msgid "workspace.options.motion.direction-normal"
 msgstr "Desde el principio"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.drag-axis"
+msgstr "Dirección"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.drag-axis-x"
+msgstr "Horizontal"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.drag-axis-y"
+msgstr "Vertical"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.drag-distance"
+msgstr "Distancia"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.edit"
 msgstr "Editar movimiento"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.end"
 msgstr "Fin"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.haptic"
+msgstr "Vibración"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.haptic-heavy"
+msgstr "Fuerte"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.haptic-info"
+msgstr "Solo las aplicaciones pueden vibrar. La vista previa y el código web no lo incluyen."
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.haptic-light"
+msgstr "Ligera"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.haptic-medium"
+msgstr "Media"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.haptic-none"
+msgstr "Ninguna"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.haptic-selection"
+msgstr "Selección"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.layers"
@@ -8628,6 +8672,10 @@ msgid "workspace.options.motion.origin-top"
 msgstr "Arriba"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.preset-bottom-sheet"
+msgstr "Hoja inferior"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.preset-custom"
 msgstr "Personalizado"
 
@@ -8668,6 +8716,10 @@ msgid "workspace.options.motion.preset-press"
 msgstr "Pulsar"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.preset-pull-down"
+msgstr "Tirar hacia abajo"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.preset-reveal-text"
 msgstr "Mostrar texto"
 
@@ -8692,6 +8744,10 @@ msgid "workspace.options.motion.preset-spring-up"
 msgstr "Subir con muelle"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.preset-swipe-card"
+msgstr "Deslizar tarjeta"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.presets"
 msgstr "Efectos"
 
@@ -8702,6 +8758,22 @@ msgstr "Fin del desplazamiento %"
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.range-start"
 msgstr "Inicio del desplazamiento %"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.release"
+msgstr "Al soltar"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.release-back"
+msgstr "Volver"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.release-snaps"
+msgstr "Ir a la parada más cercana"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.release-stay"
+msgstr "Quedarse tras la mitad"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.remove"
@@ -8730,6 +8802,10 @@ msgstr "Rotar °"
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.scale"
 msgstr "Escala %"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.snaps"
+msgstr "Paradas %"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.split"
@@ -8782,6 +8858,10 @@ msgstr "Las partes de un SVG importado no pueden tener movimientos. Usa la capa 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.trigger-appear"
 msgstr "Al aparecer"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.trigger-drag"
+msgstr "Al arrastrar"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.trigger-hover"

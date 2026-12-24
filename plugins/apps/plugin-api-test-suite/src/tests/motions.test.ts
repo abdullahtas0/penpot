@@ -193,6 +193,26 @@ describe('Motions', () => {
     );
   });
 
+  test('a drag takes the usual values for what it does not say', (ctx) => {
+    const r = rect(ctx);
+    r.motions = [
+      {
+        trigger: 'drag',
+        haptic: 'light',
+        drag: { axis: 'y', snaps: [0, 0.5, 1] },
+        targets: [{ shape: r.id, steps: [{ at: 1, y: 160 }] }],
+      },
+    ];
+    expect(r.motions[0].drag).toEqual({
+      axis: 'y',
+      distance: 160,
+      snaps: [0, 0.5, 1],
+    });
+    expect(r.motions[0].haptic).toBe('light');
+    expect(r.motions[0].easing).toEqual({ type: 'spring', bounce: 0.2 });
+    expect(r.getMotionSpec()?.motions[0].drag?.distance).toBe(160);
+  });
+
   test('exportMotion rejects a motion that the shape does not have', async (ctx) => {
     const r = rect(ctx);
     r.motions = [appear(r.id)];
@@ -207,6 +227,34 @@ describe('Motions', () => {
     r.motions = [appear(r.id)];
     await expectReject(() => r.exportMotion({ moments: [] }), /from 1 to 8/);
     await expectReject(() => r.exportMotion({ moments: [-1] }), /from 0 to/);
+  });
+
+  test('exportMotion rejects a gesture that nobody can do', async (ctx) => {
+    const r = rect(ctx);
+    r.motions = [appear(r.id)];
+    await expectReject(
+      () => r.exportMotion({ gesture: [{ t: 200, distance: 80 }] }),
+      /Only a drag/,
+    );
+    r.motions = [
+      {
+        trigger: 'drag',
+        drag: { axis: 'x', distance: 160, release: 'back' },
+        targets: [{ shape: r.id, steps: [{ at: 1, x: 160 }] }],
+      },
+    ];
+    await expectReject(() => r.exportMotion({ gesture: [] }), /from 1 to 100/);
+    await expectReject(
+      () =>
+        r.exportMotion({
+          gesture: [
+            { t: 200, distance: 80 },
+            { t: 100, distance: 90 },
+          ],
+        }),
+      /later than the other/,
+    );
+    await expectReject(() => r.exportMotion({ moments: [2] }), /from 0 to 1/);
   });
 
   test('getMotionSpec has the motions of what is inside', (ctx) => {

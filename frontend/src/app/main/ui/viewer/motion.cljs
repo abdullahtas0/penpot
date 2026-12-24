@@ -90,19 +90,31 @@
   (and (= :loop (:trigger motion))
        (nil? (:marquee motion))))
 
+(defn- drag-track?
+  [{:keys [motion]}]
+  (= :drag (:trigger motion)))
+
 (defn- marquee-track?
   "A layer can't make a marquee of another one."
   [shape-id {:keys [owner motion index]}]
   (and (some? (:marquee motion))
        (= shape-id owner (dm/get-in motion [:targets index :shape]))))
 
-(defn sort-loops
-  "The loops of a layer from the inside to the outside. The ones that rotate go
-  first, or they would turn the way of the others too."
+(defn- sort-inside
+  "From the inside to the outside. The ones that rotate go first, or they would
+  turn the way of the others too."
   [tracks]
-  (->> (filter loop-track? tracks)
+  (->> tracks
        (sort-by (fn [{:keys [motion index]}]
                   (if (some :rotate (dm/get-in motion [:targets index :steps])) 0 1)))))
+
+(defn sort-loops
+  [tracks]
+  (sort-inside (filter loop-track? tracks)))
+
+(defn sort-drags
+  [tracks]
+  (sort-inside (filter drag-track? tracks)))
 
 (defn- get-steps
   [{:keys [motion index]}]
@@ -335,6 +347,17 @@
      ;; The nodes that say if a layer is in the screen. They don't move
      :areas   (volatile! {})
      :scroll? (boolean (some #(some scroll-track? %) (vals tracks)))
+     ;; The tracks that the pointer moves from each layer, for each motion
+     :drags   (->> (mapcat val tracks)
+                   (filter drag-track?)
+                   (group-by :owner)
+                   (reduce-kv (fn [result id tracks]
+                                (assoc result id (group-by (comp :id :motion) tracks)))
+                              {}))
+     ;; Where each drag is, and the function that stops the ones that are going
+     ;; to their end
+     :progress (volatile! {})
+     :settling (volatile! {})
      ;; The svg with the layers that go with the scroll
      :viewport (volatile! nil)
      ;; What the user is doing with each one
@@ -348,6 +371,11 @@
   "Check if the layer moves something when the user is over it or presses it."
   [player shape-id]
   (contains? (:targets player) shape-id))
+
+(defn drag-owner?
+  "Check if the user can drag from the layer."
+  [player shape-id]
+  (contains? (:drags player) shape-id))
 
 (defn watched?
   "Check if something starts or stops when the layer is in the screen."
@@ -412,19 +440,26 @@
                 layer     (get-layers player :state target-id)]
           (refresh-layer player target-id layer))))))
 
+(declare rest-drags)
+
 (defn- rest-player
   "Leave all the layers as when nothing moves them, without any transition."
   [player]
   (vreset! (:owners player) {})
+  (rest-drags player)
   (doseq [[shape-id layers] (:state @(:layers player))
           layer             layers]
     (vswap! layer dissoc :track)
     (show-look layer nil {:duration 0 :delay 0 :easing :linear})
     (place layer (get-rest-values (get-in player [:tracks shape-id])))))
 
+(defn- get-drag-values
+  [player {:keys [motion] :as track}]
+  (dissoc (ctsm/sample (get-steps track) (get @(:progress player) (:id motion) 0)) :at))
+
 (defn- get-values
   "Where a layer has to be before any animation."
-  [player kind shape-id]
+  [player kind shape-id track]
   (let [tracks (get-in player [:tracks shape-id])]
     (case kind
       :state  (get-rest-values tracks)
@@ -432,6 +467,7 @@
       :scroll ctsm/neutral-values
       :loop   ctsm/neutral-values
       :marquee ctsm/neutral-values
+      :drag   (get-drag-values player track)
       :appear (get-appear-values tracks @(:seen player)))))
 
 (defn- add-layer
@@ -439,11 +475,11 @@
   Returns the function that removes it."
   [player kind shape-id track node selrect center]
   (let [layer (volatile! {:node node
-                          :track (when (contains? #{:loop :marquee} kind) track)
+                          :track (when (contains? #{:loop :marquee :drag} kind) track)
                           :loops (count (filter loop-track? (get-in player [:tracks shape-id])))
                           :selrect selrect
                           :center center
-                          :values (get-values player kind shape-id)})]
+                          :values (get-values player kind shape-id track)})]
     (vswap! (:layers player) update-in [kind shape-id] (fnil conj #{}) layer)
     (when (= kind :state)
       (refresh-layer player shape-id layer))
@@ -497,7 +533,7 @@
       (vswap! (:seen player) disj seen-key)
       (doseq [shape-id (map get-track-target tracks)
               layer    (get-layers player :appear shape-id)]
-        (place layer (get-values player :appear shape-id))))))
+        (place layer (get-values player :appear shape-id nil))))))
 
 (defn get-threshold
   "The part of a layer that has to be visible. The ones that are bigger than the
@@ -770,7 +806,10 @@
                       [layer meters]))]
     (fn []
       (let [scroll (dom/get-scroll-pos section)]
-        (run! (fn [[layer meters]] (move-layer layer meters scroll)) items)))))
+        (doseq [[layer meters] items
+                ;; The scroll that starts a capture can say it later
+                :when          (not (:captured? @layer))]
+          (move-layer layer meters scroll))))))
 
 (defn- use-scroll
   "Only one listener moves all the layers of the board. The one that a navigation
@@ -915,7 +954,220 @@
                     (events/listen globals/document "pointercancel" #(vreset! start nil) true)]]
         #(run! events/unlistenByKey keys)))))
 
-;; --- Components
+;; --- Drag
+;;
+;; The pointer says the progress of the motion, and when it leaves it a spring
+;; takes it, from there and with its speed, to the place that the motion says.
+;; The browser can't do it, because its curves don't know any speed.
+
+(defn- get-drag-progress
+  [player motion]
+  (get @(:progress player) (:id motion) 0))
+
+(defn- set-drag-progress
+  [player tracks progress]
+  (vswap! (:progress player) assoc (-> tracks first :motion :id) progress)
+  (doseq [{:keys [motion] :as track} tracks
+          layer                      (get-layers player :drag (get-track-target track))
+          :when                      (= (:id motion) (dm/get-in @layer [:track :motion :id]))]
+    (place layer (get-drag-values player track))))
+
+(defn- stop-settling
+  "Leave the layers where they are now. Nothing if they were still."
+  [player motion]
+  (when-let [stop-spring (get @(:settling player) (:id motion))]
+    (stop-spring)
+    (vswap! (:settling player) dissoc (:id motion))
+    true))
+
+(def ^:private still-distance
+  "In parts of the way."
+  0.0005)
+
+(defn- settle
+  "Take the layers to a progress with the spring of the motion."
+  [player tracks to velocity on-end]
+  (let [motion   (-> tracks first :motion)
+        from     (get-drag-progress player motion)
+        start    (volatile! nil)
+        frame    (volatile! nil)
+        finish   (fn []
+                   (vswap! (:settling player) dissoc (:id motion))
+                   (set-drag-progress player tracks to)
+                   (when (some? on-end) (on-end)))
+        on-frame (fn on-frame [time]
+                   (let [elapsed  (- time (or @start (vreset! start time)))
+                         progress (ctsm/settle-progress motion from to velocity elapsed)
+                         previous (get-drag-progress player motion)]
+                     (if (and (pos? elapsed)
+                              (< (abs (- progress to)) still-distance)
+                              (< (abs (- progress previous)) still-distance))
+                       (finish)
+                       (do
+                         (set-drag-progress player tracks progress)
+                         (vreset! frame (js/requestAnimationFrame on-frame))))))]
+    (stop-settling player motion)
+    (if (or (reduced-motion?) (zero? (:duration motion)))
+      (finish)
+      (do
+        (vswap! (:settling player) assoc (:id motion) #(js/cancelAnimationFrame @frame))
+        (vreset! frame (js/requestAnimationFrame on-frame))))))
+
+(defn- rest-drags
+  [player]
+  (doseq [drags  (vals (:drags player))
+          tracks (vals drags)]
+    (stop-settling player (-> tracks first :motion))
+    (set-drag-progress player tracks 0)))
+
+(defn- get-draggers
+  "The drags of the layers that contain the node, or are it, being the ones of the
+  nearest the first."
+  [player node]
+  (loop [node   node
+         result []]
+    (if-let [node (some-> ^js node (.closest "[data-motion-drag]"))]
+      (let [drags (get-in player [:drags (uuid/parse* (dom/get-attribute node "data-motion-drag"))])]
+        (recur (dom/get-parent node)
+               (into result (map #(hash-map :node node :tracks %)) (vals drags))))
+      result)))
+
+(defn in-drag?
+  "Check if what is under the pointer can be dragged, so it's not known if it's a
+  click until the pointer goes up."
+  [event]
+  (some? (some-> ^js (dom/get-target event) (.closest "[data-motion-drag]"))))
+
+(defn- start-drag
+  "The drag that goes with the first movement of the pointer, or nil."
+  [player draggers [x1 y1] [x2 y2]]
+  (let [axis (if (> (abs (- x2 x1)) (abs (- y2 y1))) :x :y)]
+    (when-let [{:keys [tracks] :as dragger}
+               (d/seek #(= axis (-> % :tracks first :motion :drag :axis)) draggers)]
+      (assoc dragger
+             :axis axis
+             :distance (-> tracks first :motion :drag :distance)
+             :value (ctsm/drag-value (get-drag-progress player (-> tracks first :motion)))))))
+
+(defn- with-start
+  "A quick movement can be only one event, and its speed is since the press."
+  [{:keys [tracks] :as drag} player time]
+  (assoc drag :places [[time (get-drag-progress player (-> tracks first :motion))]]))
+
+(defn- follow
+  "Put the layers where the pointer is. Returns the drag with that place."
+  [player {:keys [tracks axis distance value places] :as drag} start place zoom time]
+  (let [index    (if (= :x axis) 0 1)
+        way      (/ (- (nth place index) (nth start index)) (* zoom distance))
+        progress (ctsm/drag-progress (+ value way))]
+    (set-drag-progress player tracks progress)
+    (assoc drag :places (conj (vec (take-last 30 places)) [time progress]))))
+
+(defn- release
+  [player {:keys [tracks places]} time]
+  (let [motion   (-> tracks first :motion)
+        velocity (ctsm/release-velocity places time)
+        progress (get-drag-progress player motion)]
+    (settle player tracks (ctsm/release-progress (:drag motion) progress velocity) velocity nil)))
+
+(defn- swallow-click
+  "The browser thinks that a drag with the mouse is a click too."
+  []
+  (let [on-click (fn [event] (.stopPropagation ^js event))]
+    (.addEventListener ^js globals/window "click" on-click #js {:capture true :once true})
+    (js/setTimeout #(.removeEventListener ^js globals/window "click" on-click #js {:capture true}) 0)))
+
+(defn- use-drags
+  [player is-still zoom]
+  (let [active? (and (seq (:drags player)) (not is-still) (not (capturing?)))]
+    (mf/with-effect [player active? zoom]
+      (when active?
+        (let [state (volatile! nil)
+
+              on-down
+              (fn [^js event]
+                (let [target   (dom/get-target event)
+                      pointer  (:pointer @state)
+                      draggers (when (and (or (nil? pointer) (= pointer (.-pointerId event)))
+                                          (zero? (.-button event))
+                                          (nil? (some-> ^js target (.closest "[inert]"))))
+                                 (get-draggers player target))]
+                  (when (seq draggers)
+                    (vreset! state
+                             {:pointer  (.-pointerId event)
+                              :start    (get-place event)
+                              :time     (.-timeStamp event)
+                              :draggers draggers
+                              ;; What was going to its place stays in the hand
+                              :caught   (filterv #(stop-settling player (-> % :tracks first :motion)) draggers)}))))
+
+              on-move
+              (fn [^js event]
+                (let [{:keys [pointer start time draggers drag]} @state
+                      place (get-place event)]
+                  (when (and (some? pointer)
+                             (= pointer (.-pointerId event))
+                             (or (some? drag) (not (tap? start place))))
+                    (when-let [current (or drag (some-> (start-drag player draggers start place)
+                                                        (with-start player time)))]
+                      (vswap! state assoc :drag
+                              (follow player current start place zoom (.-timeStamp event)))
+                      (when (nil? drag)
+                        (dom/set-style! (:node current) "cursor" "grabbing")
+                        (.setPointerCapture ^js (:node current) pointer))))))
+
+              finish
+              (fn [^js event]
+                (let [{:keys [pointer drag caught]} @state]
+                  (when (and (some? pointer) (= pointer (.-pointerId event)))
+                    (vreset! state nil)
+                    (doseq [item caught
+                            :when (not (identical? (:tracks item) (:tracks drag)))]
+                      (release player item (.-timeStamp event)))
+                    (when (some? drag)
+                      (dom/set-style! (:node drag) "cursor" "")
+                      (release player drag (.-timeStamp event))
+                      (swallow-click)))))
+
+              ;; Without this the browser takes the finger to scroll. The first
+              ;; one already says the direction
+              on-touch-move
+              (fn [^js event]
+                (let [{:keys [start draggers drag]} @state
+                      touch (aget (.-touches event) 0)]
+                  (when (and (some? start)
+                             (.-cancelable event)
+                             (or (some? drag)
+                                 (and (some? touch)
+                                      (some? (start-drag player draggers start (get-place touch))))))
+                    (.preventDefault event))))
+
+              root     ^js globals/document
+              options  #js {:capture true}]
+          (.addEventListener root "pointerdown" on-down options)
+          (.addEventListener root "pointermove" on-move options)
+          (.addEventListener root "pointerup" finish options)
+          (.addEventListener root "pointercancel" finish options)
+          (.addEventListener root "touchmove" on-touch-move #js {:capture true :passive false})
+          (fn []
+            (.removeEventListener root "pointerdown" on-down options)
+            (.removeEventListener root "pointermove" on-move options)
+            (.removeEventListener root "pointerup" finish options)
+            (.removeEventListener root "pointercancel" finish options)
+            (.removeEventListener root "touchmove" on-touch-move options)))))))
+
+(defn complete-drags
+  "What the keyboard does in place of a drag: go to the next place where it can
+  stop. The ones that go back show their end before."
+  [player shape-id]
+  (doseq [tracks (vals (get-in player [:drags shape-id]))]
+    (let [{:keys [drag] :as motion} (-> tracks first :motion)
+          progress                  (get-drag-progress player motion)
+          stops                     (or (:snaps drag) [0 1])
+          to                        (or (d/seek #(> % (+ progress 0.01)) stops) (first stops))]
+      (settle player tracks to 0
+              (when (= :back (:release drag))
+                #(settle player tracks 0 0 nil))))))
 
 ;; --- Capture
 ;;
@@ -941,7 +1193,7 @@
   [player {:keys [motion] :as track}]
   (let [kind   (get-kind track)
         layers (get-layers player kind (get-track-target track))]
-    (if (contains? #{:loop :marquee} kind)
+    (if (contains? #{:loop :marquee :drag} kind)
       (d/seek #(= (:id motion) (dm/get-in (deref %) [:track :motion :id])) layers)
       (first layers))))
 
@@ -956,7 +1208,8 @@
                 (vswap! (:shown player) conj shape-id)
                 (refresh-loop player shape-id)))
     ;; Each moment says how much of the scroll was done
-    :scroll nil))
+    ;; and how much of the drag, or of its gesture
+    (:scroll :drag) nil))
 
 (defn- rect->js
   [{:keys [left top width height]}]
@@ -1008,10 +1261,21 @@
   Returns where the layers are."
   [player motion-id at]
   (let [tracks (find-tracks player motion-id)]
-    (if (= :scroll (-> tracks first :motion :trigger))
+    (case (-> tracks first :motion :trigger)
+      :drag
+      (let [gesture (some-> (get-capture) (obj/get "gesture") (js->clj :keywordize-keys true) (seq) (vec))
+            motion  (cond-> (-> tracks first :motion)
+                      (reduced-motion?) (assoc :duration 0))]
+        (set-drag-progress player tracks
+                           (if (some? gesture)
+                             (ctsm/gesture-progress motion gesture at)
+                             at)))
+
+      :scroll
       (when-not (reduced-motion?)
         (doseq [track tracks
                 layer (get-layers player :scroll (get-track-target track))]
+          (vswap! layer assoc :captured? true)
           (move-layer layer [[track (constantly at)]] 0)))
       ;; Also the transitions of the looks, that are from the css. The scroll
       ;; already has its layers where they go
@@ -1043,6 +1307,7 @@
                    (make-player objects memory (true? is-settled))))
         zoom   (mf/use-ctx ctx/current-zoom)]
     (use-taps player)
+    (use-drags player is-still zoom)
     (use-scroll player is-still size zoom)
     (use-screen player is-still is-settled size)
     (use-capture player is-still)
@@ -1080,8 +1345,16 @@
 
     [:g {:ref node-ref
          :data-motion (d/name kind)
-         :style (get-rest-style (get-values player kind shape-id) center)}
+         :style (get-rest-style (get-values player kind shape-id (first tracks)) center)}
      children]))
+
+(defn- wrap-drags
+  "Each drag has its own node, so a layer can go in the two directions."
+  [shape tracks content]
+  (reduce (fn [content track]
+            (mf/html [:> mover* {:kind :drag :shape shape :tracks [track]} content]))
+          content
+          (sort-drags tracks)))
 
 (mf/defc hit-area*
   "The place where the pointer has to be to start a motion, or that has to be in
@@ -1106,6 +1379,7 @@
                  :height (max 1 height)
                  :fill "none"
                  :pointer-events (if (or (owner? player shape-id)
+                                         (drag-owner? player shape-id)
                                          (some? (get-marquee player shape-id)))
                                    "all"
                                    "none")
@@ -1115,10 +1389,12 @@
       (when (and (watched? player shape-id) (not copy?))
         (add-area player shape-id (mf/ref-val node-ref))))
 
-    ;; The scroll doesn't depend on the pointer, so the area can go with it
-    (if (seq scroll)
-      [:> mover* {:kind :scroll :shape shape :tracks scroll} area]
-      area)))
+    ;; The scroll doesn't depend on the pointer, so the area can go with it. The
+    ;; drags take the layer to where the pointer is
+    (let [area (wrap-drags shape (get-in player [:tracks shape-id]) area)]
+      (if (seq scroll)
+        [:> mover* {:kind :scroll :shape shape :tracks scroll} area]
+        area))))
 
 (mf/defc marquee*
   "The layers of a board going around. The copies are drawn once and only one
@@ -1253,6 +1529,9 @@
         (if (seq state)
           (mf/html [:> mover* {:kind :state :shape shape :tracks state} content])
           content)
+
+        content
+        (wrap-drags shape tracks content)
 
         content
         (if (seq appear)

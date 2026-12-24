@@ -303,6 +303,7 @@
                (some? (:split target)) "split text"
                (= kind :appear)      "moves when it appears"
                (= kind :scroll)      "moves with the scroll"
+               (= kind :drag)        "moves with a drag"
                (= kind :state)       (dm/str "moved by " (:name owner)))
         fixed (cond
                 (and (ctse/spring? (:easing motion))

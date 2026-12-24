@@ -197,6 +197,23 @@
 
 ;; --- The data for the other platforms
 
+(t/deftest the-script-of-a-drag
+  (let [motions {card [(make-motion :drag card [{:at 1 :x 160 :rotate 12}])]}
+        script  (get-script motions)]
+    (t/is (has? script "motions.drag"))
+    (t/is (has? script "\"axis\": \"x\""))
+    (t/is (has? script "\"distance\": 160"))
+    (t/is (has? script "\"release\": \"back\""))
+    (t/is (has? script "\"bounce\": 0.2"))
+    ;; It also works with less motion
+    (t/is (not (has? script "if (reduced.matches) return;")))
+    (t/is (has? (get-style motions) "/* Card: moves with a drag, see the JS tab */"))))
+
+(t/deftest the-script-without-drags-does-not-have-them
+  (let [script (get-script {card [(make-motion :appear card [{:at 0 :opacity 0}])]})]
+    (t/is (not (has? script "motions.drag")))
+    (t/is (has? script "if (reduced.matches) return;"))))
+
 (defn- get-json
   [objects]
   (some-> (cg/generate-motion-json objects (vals objects))

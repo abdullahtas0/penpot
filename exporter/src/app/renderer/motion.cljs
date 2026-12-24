@@ -107,13 +107,15 @@
       (> (+ (:y rect) (:height rect)) (+ (:y board) (:height board) 1))))
 
 (defn format-moment
-  [trigger at]
-  (if (= "scroll" trigger)
+  "The scroll has no time, and neither the drag if nobody says how it's done."
+  [{:keys [trigger gesture]} at]
+  (if (or (= "scroll" trigger)
+          (and (= "drag" trigger) (nil? gesture)))
     (str (mth/round (* 100 at)) " %")
     (str at " ms")))
 
 (defn get-warnings
-  [{:keys [trigger duration moves board]} frames]
+  [{:keys [trigger duration moves board] :as info} frames]
   (cond-> []
     (not moves)
     (conj "The motion doesn't change anything.")
@@ -129,16 +131,16 @@
                                  (assoc layer :at at))
                                (group-by :id))]
             (str (:layer (first items)) " goes out of the board at "
-                 (str/join ", " (map #(format-moment trigger (:at %)) items)) ".")))))
+                 (str/join ", " (map #(format-moment info (:at %)) items)) ".")))))
 
 ;; --- Page
 
 (defn- get-init-script
   "The page is open with the address that the exporter can reach, that can be
   other than the public one, and has to ask there for its data."
-  [uri]
+  [uri gesture]
   (let [origin (.-origin (js/URL. (str uri)))]
-    (str "globalThis.penpotMotionCapture = {};"
+    (str "globalThis.penpotMotionCapture = " (js/JSON.stringify #js {:gesture (clj->js gesture)}) ";"
          "Object.defineProperty(globalThis, 'penpotTrustedOrigins', "
          "{value: btoa(" (js/JSON.stringify origin) "), writable: false});")))
 
@@ -224,7 +226,7 @@
 (defn render
   "Leave the image in `path`. Returns the values of the layers in each moment and
   what looks wrong."
-  [{:keys [file-id page-id board-id motion-id token width height moments reduced-motion]} path]
+  [{:keys [file-id page-id board-id motion-id token width height moments reduced-motion gesture]} path]
   (let [uri      (-> (cf/get-internal-uri)
                      (u/ensure-path-slash)
                      (assoc :query (u/map->query-string {:screen "viewer"
@@ -246,18 +248,18 @@
     (bw/exec! options
               (fn [page]
                 (p/do
-                  (.addInitScript ^js page (get-init-script uri))
+                  (.addInitScript ^js page (get-init-script uri gesture))
                   (bw/nav! page (str uri) {:wait-until "domcontentloaded"})
                   (p/let [_       (start page motion-id)
                           _       (bw/wait-for-fonts page)
                           _       (bw/wait-for-images page)
                           ;; Now the layers are in their last place
-                          info    (start page motion-id)
+                          info    (p/fmap #(assoc % :gesture gesture) (start page motion-id))
                           frames  (map-serial #(seek page motion-id %) moments)
                           clip    (get-clip info frames screen)
                           images  (map-serial #(shoot page motion-id clip %) moments)
                           _       (make-strip page
-                                              (map #(format-moment (:trigger info) %) moments)
+                                              (map #(format-moment info %) moments)
                                               images
                                               clip
                                               (sh/schedule-deletion path))]

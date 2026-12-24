@@ -55,6 +55,11 @@
   (t/is (= [] (rm/get-warnings {:trigger "loop" :duration 4000 :moves true :board board}
                                [(make-frame 0 owner)]))))
 
+(t/deftest a-drag-has-time-only-with-a-gesture
+  (t/is (= "50 %" (rm/format-moment {:trigger "drag"} 0.5)))
+  (t/is (= "50 %" (rm/format-moment {:trigger "scroll"} 0.5)))
+  (t/is (= "200 ms" (rm/format-moment {:trigger "drag" :gesture [{:t 200 :distance 80}]} 200))))
+
 (def ^:private params
   {:cmd "export-motion"
    :wait true
@@ -72,3 +77,10 @@
   (t/is (thrown? :default (export/conform-params (assoc params :moments []))))
   (t/is (thrown? :default (export/conform-params (assoc params :moments (vec (range 9))))))
   (t/is (thrown? :default (export/conform-params (assoc params :moments [-1])))))
+
+(t/deftest the-command-takes-the-gesture-of-a-drag
+  (let [gesture [{:t 200 :distance 80}]]
+    (t/is (= gesture (:gesture (export/conform-params (assoc params :gesture gesture)))))
+    (t/is (nil? (:gesture (export/conform-params (assoc params :gesture nil)))))
+    (t/is (thrown? :default (export/conform-params (assoc params :gesture [{:t 200}]))))
+    (t/is (thrown? :default (export/conform-params (assoc params :gesture [{:t -1 :distance 80}]))))))

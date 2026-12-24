@@ -25,8 +25,18 @@ export class PreviewMotionArgs {
             .optional()
             .describe(
                 "Up to 8 moments to take a picture of, in milliseconds since the motion starts. " +
-                    "For a 'scroll' motion, the part of the way instead, from 0 to 1. " +
+                    "For a 'scroll' motion, and a 'drag' one without a gesture, the part of the way instead, from 0 to 1. " +
                     "If not provided, some moments along the whole motion are used."
+            ),
+        gesture: z
+            .array(z.object({ t: z.number().min(0).max(60000), distance: z.number() }))
+            .min(1)
+            .max(100)
+            .optional()
+            .describe(
+                "Only for a 'drag' motion: how far the finger is from its start, in pixels along the axis, " +
+                    "at each time in milliseconds. The last place is the release, " +
+                    "and the later moments show where the layer goes then."
             ),
         reducedMotion: z
             .boolean()
@@ -40,6 +50,8 @@ export class PreviewMotionArgs {
     motionId?: string;
 
     moments?: number[];
+
+    gesture?: { t: number; distance: number }[];
 
     reducedMotion: boolean = false;
 
@@ -83,7 +95,8 @@ export class PreviewMotionTool extends Tool<PreviewMotionArgs> {
     }
 
     protected async executeCore(args: PreviewMotionArgs): Promise<ToolResponse> {
-        const options = { motionId: args.motionId, moments: args.moments, reducedMotion: args.reducedMotion };
+        const { motionId, moments, gesture, reducedMotion } = args;
+        const options = { motionId, moments, gesture, reducedMotion };
         const code =
             `return penpotUtils.previewMotion(penpotUtils.findShapeById(${JSON.stringify(args.shapeId)}), ` +
             `${JSON.stringify(options)});`;

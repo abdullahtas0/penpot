@@ -23,6 +23,7 @@ interface MotionExportOptions {
     motionId?: string;
     moments?: number[];
     reducedMotion?: boolean;
+    gesture?: { t: number; distance: number }[];
 }
 
 export class PenpotUtils {

@@ -86,3 +86,17 @@
 
 (t/deftest the-other-curves-grow-all-the-time
   (t/is (= 500 (ctse/growing-time 500 :ease-out))))
+
+(t/deftest a-spring-that-starts-still-is-the-usual-one
+  (t/is (every? (fn [time]
+                  (< (abs (- (ctse/spring-value 0.3 time)
+                             (ctse/spring-position 0.3 0 1 0 time)))
+                     0.000001))
+                (range 0 2 0.1))))
+
+(t/deftest a-spring-goes-on-with-its-velocity
+  (let [step 0.0001]
+    (t/is (= 0.4 (ctse/spring-position 0.2 0.4 1 3 0)))
+    (t/is (< (abs (- 3 (/ (- (ctse/spring-position 0.2 0.4 1 3 step) 0.4) step))) 0.02))
+    (t/is (< (abs (- 3 (/ (- (ctse/spring-position 0 0.4 1 3 step) 0.4) step))) 0.02))
+    (t/is (< (abs (- 1 (ctse/spring-position 0.2 0.4 1 3 4))) 0.0001))))

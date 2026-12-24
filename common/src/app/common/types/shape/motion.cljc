@@ -30,7 +30,7 @@
 (def max-motions 16)
 
 (def trigger-types
-  #{:hover :press :appear :scroll :loop})
+  #{:hover :press :appear :scroll :loop :drag})
 
 (def origin-types
   #{:center :top :bottom :left :right})
@@ -58,6 +58,26 @@
   "The speed is in pixels per second. While the pointer is over the board it's
   multiplied by the one of the hover."
   {:direction :left :speed 60 :gap 40 :hover-speed 0})
+
+(def drag-axes
+  #{:x :y})
+
+(def release-types
+  "Where a drag ends when it's released: where it started, or at the end if more
+  than the half was done."
+  #{:back :stay})
+
+(def default-drag
+  "The distance is the one that the pointer does to go to the end of the motion.
+  The negative ones are to the left or up."
+  {:axis :x :distance 160 :release :back})
+
+(def default-snaps
+  [0 0.5 1])
+
+(def haptic-types
+  "The vibration of the device. Only the apps have it."
+  #{:light :medium :heavy :selection})
 
 (def default-amount
   "The part of the layer that has to be visible to say that it appeared."
@@ -167,6 +187,21 @@
    [:gap [::sm/number {:min 0 :max 10000}]]
    [:hover-speed [::sm/number {:min 0 :max 1}]]])
 
+(def schema:drag
+  "It ends as the release says, or in the nearest of the snaps."
+  [:and {:title "MotionDrag"
+         :gen/gen (sg/elements [default-drag
+                                {:axis :y :distance -300 :snaps [0 0.4 1]}])}
+   [:map
+    [:axis [::sm/one-of drag-axes]]
+    [:distance [::sm/number {:min -10000 :max 10000}]]
+    [:release {:optional true} [::sm/one-of release-types]]
+    [:snaps {:optional true} [:vector {:min 2 :max 5} [::sm/number {:min 0 :max 1}]]]]
+   [:fn {:error/message "the distance can't be 0"} #(not (zero? (:distance %)))]
+   [:fn {:error/message "the snaps have to be sorted"} #(or (nil? (:snaps %)) (apply < (:snaps %)))]
+   [:fn {:error/message "it needs a release or some snaps, not both"}
+    #(not= (contains? % :release) (contains? % :snaps))]])
+
 (defn- valid-looks?
   [{:keys [trigger targets]}]
   (or (contains? look-triggers trigger)
@@ -185,10 +220,29 @@
            (= 1 (count targets)))))
 
 (defn- valid-easing?
-  "The scroll says where the layer is, so there is no time for a spring."
+  "The scroll says where the layer is, so there is no time for a spring. What is
+  released goes on with the speed that it had, that only a spring can do."
   [{:keys [trigger easing]}]
-  (not (and (= :scroll trigger)
-            (ctse/spring? easing))))
+  (case trigger
+    :scroll (not (ctse/spring? easing))
+    :drag   (ctse/spring? easing)
+    true))
+
+(defn- valid-drag?
+  [{:keys [trigger drag]}]
+  (= (= :drag trigger) (some? drag)))
+
+(def ^:private haptic-triggers
+  "What nobody does by hand would make the device vibrate without end."
+  #{:hover :press :appear :drag})
+
+(defn can-have-haptic?
+  [trigger]
+  (contains? haptic-triggers trigger))
+
+(defn- valid-haptic?
+  [{:keys [trigger haptic]}]
+  (or (nil? haptic) (can-have-haptic? trigger)))
 
 (def ^:private schema:motion-attrs
   [:map {:title "Motion"}
@@ -205,6 +259,8 @@
    [:range {:optional true} schema:range]
    [:direction {:optional true} [::sm/one-of direction-types]]
    [:marquee {:optional true} schema:marquee]
+   [:drag {:optional true} schema:drag]
+   [:haptic {:optional true} [::sm/one-of haptic-types]]
    [:targets [:vector {:min 1 :max 64 :gen/max 2} schema:target]]])
 
 (def schema:motion
@@ -221,12 +277,25 @@
                                     (dissoc :marquee)
 
                                     (not (valid-easing? motion))
-                                    (assoc :easing :linear)))))}
+                                    (assoc :easing (if (= :drag (:trigger motion))
+                                                     (ctse/spring 0.2)
+                                                     :linear))
+
+                                    (not (valid-haptic? motion))
+                                    (dissoc :haptic)
+
+                                    (not= :drag (:trigger motion))
+                                    (dissoc :drag)
+
+                                    (= :drag (:trigger motion))
+                                    (update :drag #(or % default-drag))))))}
    schema:motion-attrs
    [:fn {:error/message "only a hover or a press can change the look"} valid-looks?]
    [:fn {:error/message "only what appears can divide a text"} valid-splits?]
    [:fn {:error/message "a marquee is a loop with only one target"} valid-marquee?]
-   [:fn {:error/message "the scroll can't move a spring"} valid-easing?]])
+   [:fn {:error/message "a scroll can't have a spring, and a drag needs one"} valid-easing?]
+   [:fn {:error/message "a drag needs its field drag, that the others don't have"} valid-drag?]
+   [:fn {:error/message "a scroll or a loop can't vibrate"} valid-haptic?]])
 
 (def schema:motions
   [:vector {:max max-motions :gen/max 2} schema:motion])
@@ -246,16 +315,18 @@
    :press  [{:at 1 :scale 0.96}]
    :appear [{:at 0 :y 24 :opacity 0}]
    :scroll [{:at 0 :y -60} {:at 1 :y 60}]
-   :loop   [{:at 1 :y -12}]})
+   :loop   [{:at 1 :y -12}]
+   :drag   [{:at 1 :x 160}]})
 
 (def ^:private default-durations
-  {:hover 200 :press 120 :appear 600 :scroll 0 :loop 2000})
+  {:hover 200 :press 120 :appear 600 :scroll 0 :loop 2000 :drag 350})
 
 (defn- default-easing
   [trigger]
   (case trigger
     :loop :ease-in-out
     :scroll :linear
+    :drag (ctse/spring 0.2)
     :ease-out))
 
 (defn default-target
@@ -273,7 +344,12 @@
            :origin :center
            :targets [(default-target trigger shape-id)]}
     (= :loop trigger)
-    (assoc :direction :alternate)))
+    (assoc :direction :alternate)
+
+    (= :drag trigger)
+    (assoc :drag default-drag)))
+
+(declare detach-token)
 
 (defn set-trigger
   "Change what starts the motion. What only the previous trigger has is removed,
@@ -292,6 +368,20 @@
 
       (and (= :scroll trigger) (ctse/spring? (:easing motion)))
       (assoc :easing (default-easing trigger))
+
+      ;; Everything follows the pointer at the same time
+      (= :drag trigger)
+      (-> (assoc :drag default-drag :delay 0)
+          (dissoc :stagger)
+          (cond-> (not (ctse/spring? (:easing motion)))
+            (-> (assoc :easing (default-easing trigger))
+                (detach-token :easing))))
+
+      (= :drag previous)
+      (dissoc :drag)
+
+      (not (can-have-haptic? trigger))
+      (dissoc :haptic)
 
       (not= :appear trigger)
       (dissoc :amount :repeat)
@@ -388,6 +478,30 @@
              [(-> value (max 0) (min (- end 0.01))) end]
              [start (-> value (max (+ start 0.01)) (min 1))]))))
 
+(defn- move-end
+  "The layers that go with the pointer have to do the same distance as it."
+  [steps [previous-axis previous-distance] [axis distance]]
+  (mapv (fn [{:keys [at] :as step}]
+          (if (and (pos? at)
+                   (== (get step previous-axis 0) (* at previous-distance)))
+            (-> (dissoc step previous-axis)
+                (assoc axis (* at distance)))
+            step))
+        steps))
+
+(defn set-drag-value
+  "Change one of the values of the drag. The ones that say where it ends exclude
+  each other."
+  [{:keys [drag] :as motion} attr value]
+  (let [result (cond-> (assoc drag attr value)
+                 (= :snaps attr)   (dissoc :release)
+                 (= :release attr) (dissoc :snaps))
+        way    (juxt :axis :distance)]
+    (cond-> (assoc motion :drag result)
+      (not= (way drag) (way result))
+      (update :targets
+              (partial mapv #(update % :steps move-end (way drag) (way result)))))))
+
 (defn add-motion
   [motions motion]
   (conj (or motions []) (check-motion motion)))
@@ -457,7 +571,19 @@
    {:id :marquee
     :trigger :loop
     :steps [{:at 1}]
-    :attrs {:direction :normal :easing :linear :marquee default-marquee}}])
+    :attrs {:direction :normal :easing :linear :marquee default-marquee}}
+   {:id :swipe-card
+    :trigger :drag
+    :steps [{:at 1 :x 160 :rotate 12}]
+    :attrs {:drag {:axis :x :distance 160 :release :stay}}}
+   {:id :bottom-sheet
+    :trigger :drag
+    :steps [{:at 1 :y -320}]
+    :attrs {:drag {:axis :y :distance -320 :snaps default-snaps}}}
+   {:id :pull-down
+    :trigger :drag
+    :steps [{:at 1 :y 200 :scale 0.92}]
+    :attrs {:drag {:axis :y :distance 200 :release :back}}}])
 
 (defn can-have-preset?
   "Only the boards have layers that can go around inside of them, and only the
@@ -476,7 +602,9 @@
   one of the known ones."
   [{:keys [trigger] :as motion}]
   (if (contains? trigger-types trigger)
-    (merge (dissoc (default-motion trigger nil) :targets) motion)
+    (cond-> (merge (dissoc (default-motion trigger nil) :targets) motion)
+      (and (= :drag trigger) (map? (:drag motion)))
+      (update :drag #(merge (cond-> default-drag (contains? % :snaps) (dissoc :release)) %)))
     motion))
 
 (defn preset-motion
@@ -691,6 +819,103 @@
                             (- (:at b) (:at a))))
         (update :scale max 0)
         (update :opacity #(-> % (max 0) (min 1))))))
+
+(def ^:private max-overshoot
+  "How far a drag can go out of its way, in parts of it."
+  0.15)
+
+(defn- rubber
+  [distance]
+  (* max-overshoot (- 1 (ctse/exp (- (/ distance max-overshoot))))))
+
+(defn drag-progress
+  "The progress for the part of the way that the pointer did. Out of the ends the
+  layer goes slower, as if something was holding it."
+  [value]
+  (cond
+    (neg? value) (- (rubber (- value)))
+    (> value 1)  (+ 1 (rubber (- value 1)))
+    :else        value))
+
+(defn- ln
+  [value]
+  #?(:clj  (Math/log value)
+     :cljs (js/Math.log value)))
+
+(defn drag-value
+  "The part of the way for a progress: the opposite of `drag-progress`. A spring
+  can be further than what the pointer can do."
+  [progress]
+  (let [stretch (fn [distance]
+                  (- (* max-overshoot
+                        (ln (- 1 (/ (min distance (* 0.99 max-overshoot)) max-overshoot))))))]
+    (cond
+      (neg? progress) (- (stretch (- progress)))
+      (> progress 1)  (+ 1 (stretch (- progress 1)))
+      :else           progress)))
+
+(def ^:private velocity-time
+  "Milliseconds. The velocity of a release is the one of its last moments."
+  100)
+
+(defn release-velocity
+  "The velocity, in ways per second, for the places where the drag was: pairs of
+  a time in milliseconds and a progress, from the first to the last."
+  [places time]
+  (let [recent       (drop-while (fn [[at _]] (< at (- time velocity-time))) places)
+        [start from] (first recent)
+        [_ to]       (last recent)]
+    (if (and (some? start) (< start time))
+      (/ (* 1000 (- to from)) (- time start))
+      0)))
+
+(defn settle-progress
+  "Where a released drag is some milliseconds later, being the velocity in ways
+  per second."
+  [{:keys [duration easing]} from to velocity elapsed]
+  (if (pos? duration)
+    (ctse/spring-position (:bounce easing) from to
+                          (* velocity (/ duration 1000))
+                          (/ elapsed duration))
+    to))
+
+(def ^:private prediction-time
+  "Seconds. What is released goes where it would be after this time."
+  0.2)
+
+(defn release-progress
+  "Where a drag ends. The velocity is in ways per second."
+  [{:keys [release snaps]} progress velocity]
+  (let [predicted (+ progress (* velocity prediction-time))]
+    (cond
+      (seq snaps)       (apply min-key #(mth/abs (- predicted %)) snaps)
+      (= :stay release) (if (>= predicted 0.5) 1 0)
+      :else             0)))
+
+(defn- gesture-value
+  "The part of the way in a moment of a gesture."
+  [{:keys [distance]} gesture at]
+  (let [[start end] (or (d/seek (fn [[_ end]] (<= at (:t end)))
+                                (partition 2 1 gesture))
+                        (repeat 2 (last gesture)))
+        length      (- (:t end) (:t start))
+        part        (if (pos? length) (-> (/ (- at (:t start)) length) (max 0) (min 1)) 1)]
+    (/ (+ (:distance start) (* part (- (:distance end) (:distance start))))
+       distance)))
+
+(defn gesture-progress
+  "The progress of a drag for a moment of a gesture, that is a list with the
+  pixels that the pointer did in each time. The last one is the release."
+  [{:keys [drag] :as motion} gesture at]
+  (let [gesture  (into [{:t 0 :distance 0}] gesture)
+        end      (:t (peek gesture))
+        progress #(drag-progress (gesture-value drag gesture %))]
+    (if (<= at end)
+      (progress at)
+      (let [start    (max 0 (- end velocity-time))
+            from     (progress end)
+            velocity (release-velocity [[start (progress start)] [end from]] end)]
+        (settle-progress motion from (release-progress drag from velocity) velocity (- at end))))))
 
 (def ^:private max-copies 8)
 

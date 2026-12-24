@@ -139,9 +139,9 @@ An interaction (`shape.addInteraction`) changes what is shown: it goes to anothe
   * `stagger` separates the targets of one motion, in ms, in the order of the array.
   * A layer goes with its parent, so moving both adds their values. Move the parent or its children.
 
-**Triggers**: `hover`, `press` (both go back by themselves), `appear`, `scroll` (follows the scroll: no duration, no springs), `loop`.
+**Triggers**: `hover`, `press` (both go back by themselves), `appear`, `scroll` (follows the scroll: no duration, no springs), `loop`, `drag` (follows the finger, e.g. a card or a sheet: `drag: { axis: 'x' | 'y', distance, release: 'back' | 'stay' }`, or `snaps: [0, 0.5, 1]` in place of `release`; always a spring). `haptic: 'light'` makes only the apps vibrate.
 
-**Effects**: `shape.addMotionPreset(name, options?)` adds one that is ready, e.g. `'lift'`, `'press'`, `'fade-up'`, `'pop-in'`, `'spring-up'`, `'float'`. Start here when one fits.
+**Effects**: `shape.addMotionPreset(name, options?)` adds one that is ready, e.g. `'lift'`, `'press'`, `'fade-up'`, `'pop-in'`, `'spring-up'`, `'float'`, `'swipe-card'`, `'bottom-sheet'`. Start here when one fits.
 
 **Springs**: `easing: { type: 'spring', bounce }`. `duration` is how quick it feels; it rests a little later. They are what makes an app feel native:
   * `bounce: 0`, 300-400 ms - panels, navigation, anything large
@@ -149,7 +149,7 @@ An interaction (`shape.addInteraction`) changes what is shown: it goes to anothe
   * `bounce: 0.3`, 500 ms - small and playful things: a badge, a like, a reward
   On phones there is no pointer, so don't leave anything important only in a `hover`; use `press` and `appear`.
 
-**Look at it**: after you create or change a motion, call the `preview_motion` tool and look at the pictures. An entrance has to end where the layer was drawn, and nothing should be cut or stay invisible. Fix what the warnings say, or know why it's fine.
+**Look at it**: after you create or change a motion, call the `preview_motion` tool and look at the pictures. An entrance has to end where the layer was drawn, and nothing should be cut or stay invisible. Fix what the warnings say, or know why it's fine. For a `drag`, also give it a `gesture` (e.g. `[{ t: 200, distance: 120 }]`) to see where the layer goes after the release.
 
 **From the design to the code**: don't guess durations nor curves. Call the `get_motion_spec` tool with the board and the platform (Flutter, SwiftUI, Compose or web) and use its `code` and `steps` as they are. If the project has a `motion-build` command, save the JSON and run it instead of writing the animations by hand.
 

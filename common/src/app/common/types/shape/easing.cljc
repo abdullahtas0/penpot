@@ -52,7 +52,7 @@
   [easing]
   (and (map? easing) (= :spring (:type easing))))
 
-(defn- exp
+(defn exp
   [value]
   #?(:clj  (Math/exp value)
      :cljs (js/Math.exp value)))
@@ -124,6 +124,22 @@
     (keyword? easing) (d/name easing)
     (spring? easing)  (spring->css (:bounce easing))
     :else             (dm/str "cubic-bezier(" (str/join ", " easing) ")")))
+
+(defn spring-position
+  "Where the spring is when it doesn't start still. The velocity is in units per
+  duration, and the time in durations."
+  [bounce from to velocity time]
+  (let [angular  (* 2 mth/PI)
+        damping  (- 1 bounce)
+        distance (- from to)
+        decay    (exp (- (* damping angular time)))
+        push     (+ velocity (* damping angular distance))]
+    (if (>= damping 1)
+      (+ to (* decay (+ distance (* push time))))
+      (let [speed (* angular (mth/sqrt (- 1 (* damping damping))))
+            angle (* speed time)]
+        (+ to (* decay (+ (* distance (mth/cos angle))
+                          (* (/ push speed) (mth/sin angle)))))))))
 
 (def ^:private curves
   "What the browsers draw for each name."
