@@ -1239,6 +1239,19 @@
               (some #(not= ctsm/neutral-values (dissoc % :at)) (get-steps track)))
             tracks)))
 
+(defn- hold-animations
+  "Take all the animations to a moment and leave them there. Also the transitions
+  of the looks, that are from the css. The scroll already has its layers where
+  they go."
+  [at]
+  (doseq [^js animation (array-seq (.getAnimations ^js globals/document))
+          :let          [node (some-> animation .-effect .-target)]
+          :when         (and (some? node)
+                             (some? (.closest ^js node "[data-motion]"))
+                             (not= "scroll" (dom/get-attribute node "data-motion")))]
+    (.pause animation)
+    (set! (.-currentTime animation) at)))
+
 (defn- start-capture
   "Show the owner of the motion and start it. Nothing if this board doesn't have
   the motion."
@@ -1250,6 +1263,8 @@
           node                   (some-> viewport (dom/query (dm/str "#shape-" owner)))]
       (some-> ^js node (.scrollIntoView #js {:block "center" :inline "center" :behavior "instant"}))
       (start-tracks player tracks)
+      ;; The ones that end are removed, and then nobody can take them back
+      (hold-animations 0)
       #js {:trigger  (d/name (:trigger motion))
            :duration (ctsm/total-duration motion)
            :moves    (boolean (moves-something? tracks))
@@ -1277,15 +1292,7 @@
                 layer (get-layers player :scroll (get-track-target track))]
           (vswap! layer assoc :captured? true)
           (move-layer layer [[track (constantly at)]] 0)))
-      ;; Also the transitions of the looks, that are from the css. The scroll
-      ;; already has its layers where they go
-      (doseq [^js animation (array-seq (.getAnimations ^js globals/document))
-              :let          [node (some-> animation .-effect .-target)]
-              :when         (and (some? node)
-                                 (some? (.closest ^js node "[data-motion]"))
-                                 (not= "scroll" (dom/get-attribute node "data-motion")))]
-        (.pause animation)
-        (set! (.-currentTime animation) at)))
+      (hold-animations at))
     (into-array (keep #(format-layer player %) tracks))))
 
 (defn- use-capture
