@@ -32,9 +32,15 @@
 (s/def ::moments
   (s/coll-of ::moment :kind vector? :min-count 1 :max-count max-moments))
 
+(s/def ::t (s/and ::us/number #(<= 0 % 60000)))
+(s/def ::distance ::us/number)
+
+(s/def ::gesture
+  (s/nilable (s/coll-of (s/keys :req-un [::t ::distance]) :kind vector? :min-count 1 :max-count 100)))
+
 (s/def ::params
   (s/keys :req-un [::file-id ::page-id ::board-id ::motion-id ::name ::width ::height ::moments]
-          :opt-un [::profile-id ::reduced-motion]))
+          :opt-un [::profile-id ::reduced-motion ::gesture]))
 
 (defn- run-export
   [job auth-token resource params]

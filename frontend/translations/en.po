@@ -8232,12 +8232,56 @@ msgid "workspace.options.motion.direction-normal"
 msgstr "From the start"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.drag-axis"
+msgstr "Direction"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.drag-axis-x"
+msgstr "Horizontal"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.drag-axis-y"
+msgstr "Vertical"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.drag-distance"
+msgstr "Distance"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.edit"
 msgstr "Edit motion"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.end"
 msgstr "End"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.haptic"
+msgstr "Vibration"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.haptic-heavy"
+msgstr "Heavy"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.haptic-info"
+msgstr "Only the apps can vibrate. The preview and the web code leave it out."
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.haptic-light"
+msgstr "Light"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.haptic-medium"
+msgstr "Medium"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.haptic-none"
+msgstr "None"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.haptic-selection"
+msgstr "Selection"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.layers"
@@ -8330,6 +8374,10 @@ msgid "workspace.options.motion.origin-top"
 msgstr "Top"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.preset-bottom-sheet"
+msgstr "Bottom sheet"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.preset-custom"
 msgstr "Custom"
 
@@ -8370,6 +8418,10 @@ msgid "workspace.options.motion.preset-press"
 msgstr "Press"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.preset-pull-down"
+msgstr "Pull down"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.preset-reveal-text"
 msgstr "Reveal text"
 
@@ -8394,6 +8446,10 @@ msgid "workspace.options.motion.preset-spring-up"
 msgstr "Spring up"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.preset-swipe-card"
+msgstr "Swipe card"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.presets"
 msgstr "Effects"
 
@@ -8404,6 +8460,22 @@ msgstr "Scroll end %"
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.range-start"
 msgstr "Scroll start %"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.release"
+msgstr "On release"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.release-back"
+msgstr "Go back"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.release-snaps"
+msgstr "Go to the nearest stop"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.release-stay"
+msgstr "Stay after the half"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.remove"
@@ -8432,6 +8504,10 @@ msgstr "Rotate °"
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.scale"
 msgstr "Scale %"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.snaps"
+msgstr "Stops %"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.split"
@@ -8484,6 +8560,10 @@ msgstr "The parts of an imported SVG can't have motions. Use the layer that cont
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.trigger-appear"
 msgstr "When it appears"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.trigger-drag"
+msgstr "When it is dragged"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.trigger-hover"

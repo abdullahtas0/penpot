@@ -71,6 +71,7 @@
       (some? (:marquee motion))     (when (= (:id owner) (:id shape)) :marquee)
       (= :appear (:trigger motion)) :appear
       (= :scroll (:trigger motion)) :scroll
+      (= :drag (:trigger motion))   :drag
       (state? track)                (when-not (inside? objects track) :state))))
 
 (defn selector

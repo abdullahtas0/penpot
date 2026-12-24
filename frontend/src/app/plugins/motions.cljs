@@ -183,21 +183,46 @@
 
 (def ^:private max-moments 8)
 
+(def ^:private max-places 100)
+
+(defn- by-progress?
+  "Check if the moments are the part of the way, because the motion has no time."
+  [{:keys [trigger]} gesture]
+  (or (= :scroll trigger)
+      (and (= :drag trigger) (nil? gesture))))
+
+(defn- valid-gesture?
+  [gesture]
+  (and (sequential? gesture)
+       (<= 1 (count gesture) max-places)
+       (every? (fn [{:keys [t distance]}]
+                 (and (number? t) (<= 0 t 60000) (number? distance)))
+               gesture)
+       (apply < (map :t gesture))))
+
 (defn get-moments
-  "The usual moments: more at the start, that is when things move the most."
-  [{:keys [trigger] :as motion}]
-  (if (= :scroll trigger)
-    [0 0.25 0.5 0.75 1]
-    (let [duration (ctsm/total-duration motion)]
-      (into [] (comp (map #(mth/round (* duration %))) (distinct)) [0 0.1 0.25 0.45 0.7 1]))))
+  "The usual moments: more at the start, that is when things move the most. The
+  ones of a gesture are more after the release."
+  [motion gesture]
+  (let [duration (ctsm/total-duration motion)
+        end      (:t (last gesture) 0)
+        moments  (cond
+                   (some? gesture)            (into [0 (/ end 2)]
+                                                    (map #(+ end (* duration %)))
+                                                    [0 0.1 0.25 0.5 1])
+                   (by-progress? motion nil)  nil
+                   :else                      (map #(* duration %) [0 0.1 0.25 0.45 0.7 1]))]
+    (if (some? moments)
+      (into [] (comp (map mth/round) (distinct)) moments)
+      [0 0.25 0.5 0.75 1])))
 
 (defn- valid-moment?
-  [trigger value]
+  [motion gesture value]
   (and (number? value)
-       (<= 0 value (if (= :scroll trigger) 1 60000))))
+       (<= 0 value (if (by-progress? motion gesture) 1 60000))))
 
 (defn- get-export-problem
-  [plugin-id board motion motion-id moments]
+  [plugin-id board motion motion-id moments gesture]
   (cond
     (not (r/check-permission plugin-id "content:read"))
     "Plugin doesn't have 'content:read' permission"
@@ -208,12 +233,19 @@
     (not (cfh/frame-shape? board))
     "The shape has to be in a board"
 
+    (and (some? gesture) (not= :drag (:trigger motion)))
+    "Only a drag has a gesture"
+
+    (and (some? gesture) (not (valid-gesture? gesture)))
+    (dm/str "The gesture has from 1 to " max-places
+            " places with their `t`, each one later than the other, and their `distance`")
+
     (not (<= 1 (count moments) max-moments))
     (dm/str "There have to be from 1 to " max-moments " moments")
 
-    (not (every? #(valid-moment? (:trigger motion) %) moments))
-    (if (= :scroll (:trigger motion))
-      "The moments of a scroll go from 0 to 1"
+    (not (every? #(valid-moment? motion gesture %) moments))
+    (if (by-progress? motion gesture)
+      "The moments of a scroll, and of a drag without a gesture, go from 0 to 1"
       "The moments are milliseconds, from 0 to 60000")))
 
 (defn export-motion
@@ -223,13 +255,14 @@
   (u/check-shape-located file-id page-id shape-id)
   (let [objects   (u/locate-objects file-id page-id)
         shape     (get objects shape-id)
-        {:keys [motion-id moments reduced-motion]} (json/->clj options)
+        {:keys [motion-id moments reduced-motion gesture]} (json/->clj options)
         motion    (if (some? motion-id)
                     (d/seek #(= motion-id (dm/str (:id %))) (:motions shape))
                     (first (:motions shape)))
-        moments   (or moments (some-> motion get-moments))
+        moments   (or moments (when (some? motion)
+                                (get-moments motion (when (valid-gesture? gesture) gesture))))
         board     (get objects (get-root-id objects shape-id))
-        problem   (get-export-problem plugin-id board motion motion-id moments)]
+        problem   (get-export-problem plugin-id board motion motion-id moments gesture)]
     (js/Promise.
      (fn [resolve reject]
        (if (some? problem)
@@ -250,6 +283,7 @@
                                    :width (dm/get-in board [:selrect :width])
                                    :height (dm/get-in board [:selrect :height])
                                    :moments (vec moments)
+                                   :gesture (some->> gesture (mapv #(select-keys % [:t :distance])))
                                    :reduced-motion (true? reduced-motion)}))
                 (rx/mapcat (fn [{:keys [uri motion]}]
                              (->> (http/send! {:method :get

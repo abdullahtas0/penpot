@@ -7758,12 +7758,56 @@ msgid "workspace.options.motion.direction-normal"
 msgstr "Baştan"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.drag-axis"
+msgstr "Yön"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.drag-axis-x"
+msgstr "Yatay"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.drag-axis-y"
+msgstr "Dikey"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.drag-distance"
+msgstr "Mesafe"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.edit"
 msgstr "Hareketi düzenle"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.end"
 msgstr "Bitiş"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.haptic"
+msgstr "Titreşim"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.haptic-heavy"
+msgstr "Güçlü"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.haptic-info"
+msgstr "Yalnız uygulamalar titreşebilir. Önizleme ve web kodu bunu içermez."
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.haptic-light"
+msgstr "Hafif"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.haptic-medium"
+msgstr "Orta"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.haptic-none"
+msgstr "Yok"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.haptic-selection"
+msgstr "Seçim"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.layers"
@@ -7856,6 +7900,10 @@ msgid "workspace.options.motion.origin-top"
 msgstr "Üst"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.preset-bottom-sheet"
+msgstr "Alt sayfa"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.preset-custom"
 msgstr "Özel"
 
@@ -7896,6 +7944,10 @@ msgid "workspace.options.motion.preset-press"
 msgstr "Bas"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.preset-pull-down"
+msgstr "Aşağı çek"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.preset-reveal-text"
 msgstr "Metni aç"
 
@@ -7920,6 +7972,10 @@ msgid "workspace.options.motion.preset-spring-up"
 msgstr "Yaylanarak yüksel"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.preset-swipe-card"
+msgstr "Kartı kaydır"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.presets"
 msgstr "Efektler"
 
@@ -7930,6 +7986,22 @@ msgstr "Kaydırma sonu %"
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.range-start"
 msgstr "Kaydırma başı %"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.release"
+msgstr "Bırakınca"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.release-back"
+msgstr "Başa dön"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.release-snaps"
+msgstr "En yakın durağa git"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.release-stay"
+msgstr "Yarıdan sonra sonda kal"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.remove"
@@ -7958,6 +8030,10 @@ msgstr "Dönme °"
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.scale"
 msgstr "Ölçek %"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.snaps"
+msgstr "Duraklar %"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.split"
@@ -8010,6 +8086,10 @@ msgstr "İçe aktarılan SVG'nin parçalarına hareket verilemez. Onları içere
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.trigger-appear"
 msgstr "Görününce"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.trigger-drag"
+msgstr "Sürüklenince"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.trigger-hover"

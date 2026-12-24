@@ -416,3 +416,135 @@
     (t/is (= 680 (ctsm/total-duration motion)))
     (t/is (= 600 (ctsm/total-duration (-> (dissoc motion :stagger)))))
     (t/is (< 680 (ctsm/total-duration (assoc motion :easing (ctse/spring 0.3)))))))
+
+;; --- Drag
+
+(def drag-motion
+  (ctsm/default-motion :drag card))
+
+(defn- valid-drag?
+  [drag]
+  (ctsm/valid-motions? [(assoc drag-motion :drag drag)]))
+
+(defn- about?
+  [a b]
+  (< (mth/abs (- a b)) 0.0001))
+
+(t/deftest a-new-drag-goes-back-to-its-start
+  (t/is (ctsm/valid-motions? [drag-motion]))
+  (t/is (= {:axis :x :distance 160 :release :back} (:drag drag-motion)))
+  (t/is (= [350 (ctse/spring 0.2)] ((juxt :duration :easing) drag-motion)))
+  (t/is (= [drag-motion] (decode (sm/encode ctsm/schema:motions [drag-motion] (sm/json-transformer))))))
+
+(t/deftest only-a-drag-has-the-field-drag
+  (t/is (not (ctsm/valid-motions? [(dissoc drag-motion :drag)])))
+  (t/is (not (ctsm/valid-motions? [(assoc (make-motion card) :drag (:drag drag-motion))]))))
+
+(t/deftest a-drag-needs-a-spring
+  (t/is (not (ctsm/valid-motions? [(assoc drag-motion :easing :linear)]))))
+
+(t/deftest a-drag-has-to-go-to-some-place
+  (t/is (valid-drag? {:axis :y :distance -300 :release :stay}))
+  (t/is (not (valid-drag? {:axis :y :distance 0 :release :stay}))))
+
+(t/deftest the-snaps-of-a-drag-are-sorted-and-take-the-place-of-the-release
+  (t/is (valid-drag? {:axis :x :distance 100 :snaps [0 0.5 1]}))
+  (t/is (not (valid-drag? {:axis :x :distance 100 :snaps [0 1 0.5]})))
+  (t/is (not (valid-drag? {:axis :x :distance 100 :snaps [0]})))
+  (t/is (not (valid-drag? {:axis :x :distance 100 :snaps [0 0.2 0.4 0.6 0.8 1]})))
+  (t/is (not (valid-drag? {:axis :x :distance 100 :snaps [0 2]})))
+  (t/is (not (valid-drag? {:axis :x :distance 100 :release :back :snaps [0 1]})))
+  (t/is (not (valid-drag? {:axis :x :distance 100}))))
+
+(t/deftest a-drag-can-not-change-the-look-nor-divide-a-text
+  (t/is (not (ctsm/valid-motions? [(assoc-in drag-motion [:targets 0 :look] look)])))
+  (t/is (not (ctsm/valid-motions? [(assoc-in drag-motion [:targets 0 :split] ctsm/default-split)]))))
+
+(t/deftest what-has-no-end-does-not-vibrate
+  (t/is (ctsm/valid-motions? [(assoc drag-motion :haptic :light)]))
+  (t/is (ctsm/valid-motions? [(assoc (ctsm/default-motion :press card) :haptic :selection)]))
+  (t/is (not (ctsm/valid-motions? [(assoc (ctsm/default-motion :scroll card) :haptic :light)])))
+  (t/is (not (ctsm/valid-motions? [(assoc (ctsm/default-motion :loop card) :haptic :light)]))))
+
+(t/deftest a-motion-becomes-a-drag-and-stops-being-one
+  (let [hover (assoc (make-motion card) :delay 100 :stagger 40 :haptic :light)
+        drag  (ctsm/set-trigger hover :drag)
+        loop  (ctsm/set-trigger drag :loop)]
+    (t/is (ctsm/valid-motions? [drag loop]))
+    (t/is (= (:drag drag-motion) (:drag drag)))
+    (t/is (= [{:at 1 :x 160}] (get-in drag [:targets 0 :steps])))
+    (t/is (= 0 (:delay drag)))
+    (t/is (= :light (:haptic drag)))
+    (t/is (not-any? #(contains? loop %) [:drag :haptic]))))
+
+(t/deftest the-layers-go-with-the-pointer-when-the-drag-changes
+  (let [motion (-> drag-motion
+                   (ctsm/set-drag-value :distance -200)
+                   (ctsm/set-drag-value :axis :y))]
+    (t/is (= {:axis :y :distance -200 :release :back} (:drag motion)))
+    (t/is (= [{:at 1 :y -200}] (get-in motion [:targets 0 :steps])))))
+
+(t/deftest a-layer-with-its-own-way-keeps-it-when-the-drag-changes
+  (let [motion (-> (ctsm/set-step-value drag-motion card 1 :x 40)
+                   (ctsm/set-drag-value :distance 200))]
+    (t/is (= [{:at 1 :x 40}] (get-in motion [:targets 0 :steps])))))
+
+(t/deftest the-snaps-and-the-release-exclude-each-other
+  (let [snaps (ctsm/set-drag-value drag-motion :snaps [0 1])
+        stay  (ctsm/set-drag-value snaps :release :stay)]
+    (t/is (= {:axis :x :distance 160 :snaps [0 1]} (:drag snaps)))
+    (t/is (= {:axis :x :distance 160 :release :stay} (:drag stay)))))
+
+(t/deftest a-drag-is-completed-with-what-it-does-not-say
+  (t/is (= {:axis :y :distance 160 :release :back}
+           (:drag (ctsm/complete-motion {:trigger :drag :drag {:axis :y}}))))
+  (t/is (= {:axis :x :distance 160 :snaps [0 1]}
+           (:drag (ctsm/complete-motion {:trigger :drag :drag {:snaps [0 1]}})))))
+
+(t/deftest a-drag-is-held-out-of-its-ends
+  (t/is (= [0 0.5 1] (map ctsm/drag-progress [0 0.5 1])))
+  (t/is (about? 1.0948 (ctsm/drag-progress 1.15)))
+  (t/is (about? -0.1297 (ctsm/drag-progress -0.3)))
+  (t/is (< (ctsm/drag-progress 20) 1.1501)))
+
+(t/deftest a-released-drag-goes-back
+  (t/is (= 0 (ctsm/release-progress {:release :back} 1 10))))
+
+(t/deftest a-released-drag-stays-after-the-half
+  (t/is (= 0 (ctsm/release-progress {:release :stay} 0.4 0)))
+  (t/is (= 1 (ctsm/release-progress {:release :stay} 0.5 0))))
+
+(t/deftest a-fast-release-goes-further
+  (t/is (= 1 (ctsm/release-progress {:release :stay} 0.2 2)))
+  (t/is (= 0 (ctsm/release-progress {:release :stay} 0.7 -2))))
+
+(t/deftest a-released-drag-goes-to-the-nearest-snap
+  (t/is (= 0 (ctsm/release-progress {:snaps [0 0.5 1]} 0.2 0)))
+  (t/is (= 0.5 (ctsm/release-progress {:snaps [0 0.5 1]} 0.2 0.5)))
+  (t/is (= 1 (ctsm/release-progress {:snaps [0 0.5 1]} 0.4 3))))
+
+(t/deftest a-drag-can-be-taken-from-where-it-is
+  (t/is (every? #(about? % (ctsm/drag-value (ctsm/drag-progress %)))
+                [-0.4 0 0.3 1 1.2]))
+  ;; The springs can go further than the pointer
+  (t/is (< 1.6 (ctsm/drag-value 1.3) 1.8)))
+
+(t/deftest the-velocity-of-a-release-is-the-last-one
+  (t/is (about? 2 (ctsm/release-velocity [[0 0] [900 0.1] [950 0.2] [1000 0.3]] 1000)))
+  (t/is (= 0 (ctsm/release-velocity [[0 0] [100 0.5]] 100000)))
+  (t/is (= 0 (ctsm/release-velocity [[100 0.5]] 100)))
+  (t/is (= 0 (ctsm/release-velocity [] 100))))
+
+(t/deftest a-gesture-moves-a-drag-and-releases-it
+  (let [motion   (assoc-in drag-motion [:drag :release] :stay)
+        slow     [{:t 1000 :distance 100}]
+        progress #(ctsm/gesture-progress motion slow %)]
+    (t/is (about? 0.3125 (progress 500)))
+    (t/is (about? 0.625 (progress 1000)))
+    (t/is (< 0.625 (progress 1100)))
+    (t/is (about? 1 (progress 3000)))))
+
+(t/deftest a-gesture-that-is-too-short-goes-back
+  (t/is (about? 0 (ctsm/gesture-progress (assoc-in drag-motion [:drag :release] :stay)
+                                         [{:t 1000 :distance 40}]
+                                         3000))))

@@ -298,6 +298,205 @@ motions.state.forEach(({ owner, selector, name, press }) => {
   });
 });")
 
+(def ^:private drag-part
+  "// The layers that go with the pointer. When it leaves, a spring takes them with
+// the same speed, and that is why each frame is written here
+const dragged = new Map();
+const sample = (steps, at) => {
+  const index = steps.findIndex((step, position) => position > 0 && at <= step.at);
+  const end = index < 0 ? steps.length - 1 : index;
+  const [a, b] = [steps[end - 1], steps[end]];
+  const part = (at - a.at) / (b.at - a.at);
+  const get = (key) => a[key] + (b[key] - a[key]) * part;
+  return {
+    x: get('x'),
+    y: get('y'),
+    rotate: get('rotate'),
+    scale: Math.max(0, get('scale')),
+    opacity: Math.min(1, Math.max(0, get('opacity'))),
+  };
+};
+const draw = (element) => {
+  const tracks = dragged.get(element);
+  const { x, y, rotate, scale, opacity } = tracks
+    .map(({ steps, progress }) => sample(steps, progress))
+    .reduce((a, b) => ({
+      x: a.x + b.x,
+      y: a.y + b.y,
+      rotate: a.rotate + b.rotate,
+      scale: a.scale * b.scale,
+      opacity: a.opacity * b.opacity,
+    }));
+  // Nothing stays in the ones that are in their place, so the css can move them
+  const still = !x && !y && !rotate && scale === 1 && opacity === 1;
+  element.style.transition = still ? '' : 'none';
+  element.style.translate = x || y ? `${x}px ${y}px` : '';
+  element.style.rotate = rotate ? `${rotate}deg` : '';
+  element.style.scale = scale === 1 ? '' : `${scale}`;
+  element.style.opacity = opacity === 1 ? '' : `${opacity * tracks[0].base}`;
+};
+// Out of the ends the layer goes slower, as if something was holding it
+const limit = 0.15;
+const rubber = (value) => limit * (1 - Math.exp(-value / limit));
+const stretch = (value) => -limit * Math.log(1 - Math.min(value, 0.99 * limit) / limit);
+const toProgress = (value) => {
+  if (value < 0) return -rubber(-value);
+  return value > 1 ? 1 + rubber(value - 1) : value;
+};
+const toValue = (progress) => {
+  if (progress < 0) return -stretch(-progress);
+  return progress > 1 ? 1 + stretch(progress - 1) : progress;
+};
+const spring = (bounce, from, to, velocity, time) => {
+  const angular = 2 * Math.PI;
+  const damping = 1 - bounce;
+  const decay = Math.exp(-damping * angular * time);
+  const push = velocity + damping * angular * (from - to);
+  if (damping >= 1) return to + decay * (from - to + push * time);
+  const speed = angular * Math.sqrt(1 - damping * damping);
+  return to + decay * (
+    (from - to) * Math.cos(speed * time) + (push / speed) * Math.sin(speed * time)
+  );
+};
+let busy = null;
+motions.drag.forEach(({ owner, axis, distance, release, snaps, duration, bounce, targets }) => {
+  const [trigger] = all(owner);
+  if (!trigger) return;
+  const tracks = targets.flatMap(({ selector, origin, ...target }) => (
+    all(selector).map((element) => {
+      const track = { ...target, element, progress: 0 };
+      if (origin) element.style.transformOrigin = origin;
+      dragged.set(element, [...(dragged.get(element) || []), track]);
+      return track;
+    })
+  ));
+  const place = (event) => (axis === 'x' ? event.clientX : event.clientY);
+  const near = (value) => snaps.reduce((a, b) => (
+    Math.abs(value - b) < Math.abs(value - a) ? b : a
+  ));
+  const getEnd = (predicted) => {
+    if (snaps) return near(predicted);
+    return release === 'stay' && predicted >= 0.5 ? 1 : 0;
+  };
+  let progress = 0;
+  let frame = null;
+  let press = null;
+
+  const move = (value) => {
+    progress = value;
+    tracks.forEach((track) => {
+      track.progress = value;
+      draw(track.element);
+    });
+  };
+  const stop = () => {
+    const moving = frame !== null;
+    cancelAnimationFrame(frame);
+    frame = null;
+    return moving;
+  };
+  const settle = (to, velocity, onEnd) => {
+    const from = progress;
+    let start = null;
+    const finish = () => {
+      frame = null;
+      move(to);
+      onEnd?.();
+    };
+    const step = (time) => {
+      start ??= time;
+      const next = spring(bounce, from, to, velocity * duration / 1000, (time - start) / duration);
+      if (time > start && Math.abs(next - to) < 0.0005 && Math.abs(next - progress) < 0.0005) {
+        finish();
+        return;
+      }
+      move(next);
+      frame = requestAnimationFrame(step);
+    };
+    stop();
+    if (reduced.matches || !duration) finish();
+    else frame = requestAnimationFrame(step);
+  };
+  const getVelocity = (time) => {
+    const recent = press.places.filter(([at]) => at >= time - 100);
+    if (!recent.length || recent[0][0] >= time) return 0;
+    return 1000 * (recent.at(-1)[1] - recent[0][1]) / (time - recent[0][0]);
+  };
+
+  const onMove = (event) => {
+    if (event.pointerId !== press.id || (busy && busy !== trigger)) return;
+    if (!press.dragging) {
+      const x = Math.abs(event.clientX - press.x);
+      const y = Math.abs(event.clientY - press.y);
+      if (Math.hypot(x, y) <= 8 || (x > y ? 'x' : 'y') !== axis) return;
+      // The first one that hears it is the one inside
+      if (busy) return;
+      busy = trigger;
+      press.dragging = true;
+      press.value = toValue(progress);
+      press.places = [[press.time, progress]];
+      trigger.style.cursor = 'grabbing';
+      trigger.setPointerCapture(event.pointerId);
+    }
+    move(toProgress(press.value + (place(event) - place(press.event)) / distance));
+    press.places = [...press.places.slice(-30), [event.timeStamp, progress]];
+  };
+  const onUp = (event) => {
+    if (event.pointerId !== press.id) return;
+    removeEventListener('pointermove', onMove);
+    removeEventListener('pointerup', onUp);
+    removeEventListener('pointercancel', onUp);
+    if (press.dragging) {
+      const velocity = getVelocity(event.timeStamp);
+      // The browser thinks that it's a click too
+      const onClick = (click) => {
+        click.stopPropagation();
+        click.preventDefault();
+      };
+      addEventListener('click', onClick, { capture: true, once: true });
+      setTimeout(() => removeEventListener('click', onClick, { capture: true }));
+      busy = null;
+      trigger.style.cursor = 'grab';
+      settle(getEnd(progress + velocity * 0.2), velocity);
+    } else if (press.caught) {
+      settle(getEnd(progress), 0);
+    }
+    press = null;
+  };
+
+  const touchAction = axis === 'x' ? 'pan-y' : 'pan-x';
+  const { touchAction: other } = trigger.style;
+  trigger.style.touchAction = other && other !== touchAction ? 'none' : touchAction;
+  trigger.style.cursor = 'grab';
+  trigger.style.userSelect = 'none';
+  if (trigger.tabIndex < 0) trigger.tabIndex = 0;
+  trigger.addEventListener('dragstart', (event) => event.preventDefault());
+  trigger.addEventListener('pointerdown', (event) => {
+    if (press || event.button !== 0) return;
+    press = {
+      event,
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      time: event.timeStamp,
+      // What was going to its place stays in the hand
+      caught: stop(),
+    };
+    addEventListener('pointermove', onMove);
+    addEventListener('pointerup', onUp);
+    addEventListener('pointercancel', onUp);
+  });
+  trigger.addEventListener('keydown', (event) => {
+    if (event.target !== trigger || !['Enter', ' '].includes(event.key)) return;
+    const stops = snaps || [0, 1];
+    event.preventDefault();
+    settle(stops.find((value) => value > progress + 0.01) ?? stops[0], 0, () => {
+      if (release === 'back') settle(0, 0);
+    });
+  });
+  move(0);
+});")
+
 ;; --- Data
 
 (defn- get-frames
@@ -359,6 +558,26 @@ motions.state.forEach(({ owner, selector, name, press }) => {
                        :easing (ctse/easing->css (:easing motion))})
                     tracks)}))
 
+(defn- get-drag
+  [objects tracks]
+  (let [{:keys [owner motion]}                (first tracks)
+        {:keys [axis distance release snaps]} (:drag motion)]
+    (d/without-nils
+     {:owner (cgm/selector objects owner)
+      :axis (d/name axis)
+      :distance distance
+      :release (some-> release d/name)
+      :snaps (not-empty snaps)
+      :duration (:duration motion)
+      :bounce (-> motion :easing :bounce)
+      :targets (mapv (fn [{:keys [target shape]}]
+                       (d/without-nils
+                        {:selector (cgm/selector objects shape)
+                         :origin (cgm/get-origin motion)
+                         :base (cgm/base-opacity objects shape)
+                         :steps (ctsm/complete-steps (:steps target))}))
+                     tracks)})))
+
 (defn- get-marquee
   [objects {:keys [motion shape]}]
   (when-let [content (->> (map #(get objects %) (:shapes shape))
@@ -401,15 +620,20 @@ motions.state.forEach(({ owner, selector, name, press }) => {
                  {:marquee (not-empty (into [] (keep #(get-marquee objects %)) (:marquee tracks)))
                   :appear  (not-empty (group-motions (:appear tracks) #(get-appear objects %)))
                   :scroll  (not-empty (group-motions (:scroll tracks) #(get-scroll objects %)))
-                  :state   (not-empty (mapv #(get-state objects %) (:state tracks)))})
+                  :state   (not-empty (mapv #(get-state objects %) (:state tracks)))
+                  :drag    (not-empty (group-motions (:drag tracks) #(get-drag objects %)))})
         split?  (boolean (some :split (mapcat :targets (:appear motions))))]
     (when (seq motions)
       (dm/str
        "(() => {\n"
-       (->> ["// Without them everything is already in its place
-if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;"
-             (dm/str "const motions = " (js/JSON.stringify (clj->js motions) nil 2) ";")
-             "const all = (selector) => [...document.querySelectorAll(selector)];"
+       (->> [(dm/str "const motions = " (js/JSON.stringify (clj->js motions) nil 2) ";")
+             (dm/str "const all = (selector) => [...document.querySelectorAll(selector)];\n"
+                     "const reduced = matchMedia('(prefers-reduced-motion: reduce)');")
+             ;; They are how the page is used, so they also work with less motion
+             (when (:drag motions) drag-part)
+             (when (seq (dissoc motions :drag))
+               "// Without them everything is already in its place
+if (reduced.matches) return;")
              (when (or (:appear motions) (:scroll motions)) area-part)
              ;; It goes first, so the others find the copies
              (when (:marquee motions) marquee-part)

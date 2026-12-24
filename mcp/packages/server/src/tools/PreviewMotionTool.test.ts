@@ -49,11 +49,12 @@ test("preview_motion sends its arguments as data", async () => {
         shapeId: '"); evil("',
         motionId: "2",
         moments: [0, 250],
+        gesture: [{ t: 200, distance: 80 }],
         reducedMotion: true,
     });
 
     assert.deepEqual(codes, [
         'return penpotUtils.previewMotion(penpotUtils.findShapeById("\\"); evil(\\""), ' +
-            '{"motionId":"2","moments":[0,250],"reducedMotion":true});',
+            '{"motionId":"2","moments":[0,250],"gesture":[{"t":200,"distance":80}],"reducedMotion":true});',
     ]);
 });

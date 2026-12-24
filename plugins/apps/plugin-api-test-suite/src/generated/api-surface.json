@@ -465,8 +465,10 @@
       "amount",
       "delay",
       "direction",
+      "drag",
       "duration",
       "easing",
+      "haptic",
       "id",
       "marquee",
       "origin",
@@ -477,6 +479,12 @@
       "tokens",
       "trigger"
     ],
+    "MotionDrag": [
+      "axis",
+      "distance",
+      "release",
+      "snaps"
+    ],
     "MotionExport": [
       "duration",
       "frames",
@@ -485,6 +493,7 @@
       "warnings"
     ],
     "MotionExportOptions": [
+      "gesture",
       "moments",
       "motionId",
       "reducedMotion"
@@ -529,8 +538,10 @@
       "amount",
       "delay",
       "direction",
+      "drag",
       "duration",
       "easing",
+      "haptic",
       "id",
       "name",
       "origin",
@@ -6471,10 +6482,48 @@
         "type": "MotionMarquee",
         "array": false
       },
+      "drag": {
+        "decl": "Motion",
+        "kind": "getset",
+        "type": "MotionDrag",
+        "array": false
+      },
+      "haptic": {
+        "decl": "Motion",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
       "targets": {
         "decl": "Motion",
         "kind": "getset",
         "type": "MotionTarget",
+        "array": true
+      }
+    },
+    "MotionDrag": {
+      "axis": {
+        "decl": "MotionDrag",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "distance": {
+        "decl": "MotionDrag",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "release": {
+        "decl": "MotionDrag",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "snaps": {
+        "decl": "MotionDrag",
+        "kind": "getset",
+        "type": null,
         "array": true
       }
     },
@@ -6518,6 +6567,12 @@
         "array": false
       },
       "moments": {
+        "decl": "MotionExportOptions",
+        "kind": "getset",
+        "type": null,
+        "array": true
+      },
+      "gesture": {
         "decl": "MotionExportOptions",
         "kind": "getset",
         "type": null,
@@ -6782,6 +6837,18 @@
         "array": false
       },
       "direction": {
+        "decl": "MotionSpecItem",
+        "kind": "getset",
+        "type": null,
+        "array": false
+      },
+      "drag": {
+        "decl": "MotionSpecItem",
+        "kind": "getset",
+        "type": "MotionDrag",
+        "array": false
+      },
+      "haptic": {
         "decl": "MotionSpecItem",
         "kind": "getset",
         "type": null,

@@ -3007,6 +3007,34 @@ export interface MotionTarget {
 }
 
 /**
+ * How a motion follows the pointer.
+ */
+export interface MotionDrag {
+  /**
+   * Defaults to `x`.
+   */
+  axis?: 'x' | 'y';
+
+  /**
+   * The pixels that the pointer does until the end of the motion. Negative to the
+   * left or up. Defaults to `160`.
+   */
+  distance?: number;
+
+  /**
+   * Where it goes when it's released: `back` to the start, or `stay` at the end if
+   * it did more than the half. Defaults to `back`.
+   */
+  release?: 'back' | 'stay';
+
+  /**
+   * In place of `release`, from 2 to 5 parts of the way where it can stop, sorted
+   * and from `0` to `1`.
+   */
+  snaps?: number[];
+}
+
+/**
  * A movement that plays inside of a board, without changing to another one. The
  * layer that has it is the one that starts it.
  */
@@ -3023,8 +3051,9 @@ export interface Motion {
    * - 'appear': the layer becomes visible.
    * - 'scroll': it follows the scroll, so it has no time.
    * - 'loop': it repeats without end.
+   * - 'drag': it follows the pointer, and ends as `drag` says when it's released.
    */
-  trigger: 'hover' | 'press' | 'appear' | 'scroll' | 'loop';
+  trigger: 'hover' | 'press' | 'appear' | 'scroll' | 'loop' | 'drag';
 
   /**
    * Milliseconds, from `0` to `60000`. It has a usual value for each trigger.
@@ -3038,7 +3067,7 @@ export interface Motion {
 
   /**
    * The curve. It has a usual one for each trigger. A `scroll` can't have a
-   * spring.
+   * spring, and a `drag` always needs one.
    */
   easing?: MotionEasing;
 
@@ -3086,6 +3115,17 @@ export interface Motion {
   marquee?: MotionMarquee;
 
   /**
+   * Where the pointer can take the layers. Only for `drag`.
+   */
+  drag?: MotionDrag;
+
+  /**
+   * How the device vibrates when it starts, or when a `drag` is released. Only the
+   * apps have it, and a `scroll` or a `loop` can't.
+   */
+  haptic?: 'light' | 'medium' | 'heavy' | 'selection';
+
+  /**
    * From 1 to 64 layers.
    */
   targets: MotionTarget[];
@@ -3099,6 +3139,7 @@ export interface Motion {
  *   only for texts, 'split-words' and 'split-letters'
  * - with the scroll: 'parallax'
  * - in a loop: 'float', 'spin' and, only for boards, 'marquee'
+ * - when it's dragged: 'swipe-card', 'bottom-sheet' and 'pull-down'
  */
 export type MotionPreset =
   | 'lift'
@@ -3115,7 +3156,10 @@ export type MotionPreset =
   | 'parallax'
   | 'float'
   | 'spin'
-  | 'marquee';
+  | 'marquee'
+  | 'swipe-card'
+  | 'bottom-sheet'
+  | 'pull-down';
 
 /**
  * A motion as data for other platforms.
@@ -3144,6 +3188,8 @@ export interface MotionSpecItem {
   repeat?: string;
   range?: [number, number];
   direction?: string;
+  drag?: MotionDrag;
+  haptic?: Motion['haptic'];
   targets: { id: string; layer: string; steps: MotionStep[] }[];
 
   /**
@@ -3199,10 +3245,19 @@ export interface MotionExportOptions {
   motionId?: string;
 
   /**
-   * From 1 to 8 moments, in milliseconds. The ones of a `scroll` are the part of
-   * the way, from 0 to 1. Without them, some along the whole motion.
+   * From 1 to 8 moments, in milliseconds. The ones of a `scroll`, and of a
+   * `drag` without a gesture, are the part of the way, from 0 to 1. Without
+   * them, some along the whole motion.
    */
   moments?: number[];
+
+  /**
+   * How a `drag` is done: the pixels, in the direction of its axis, that the
+   * pointer is away from its start at each time `t`, in milliseconds. The last one
+   * is the release, and what comes later is the layer going to its place with the
+   * speed that it had.
+   */
+  gesture?: { t: number; distance: number }[];
 
   /**
    * Show what sees somebody who asked their system for less motion.
