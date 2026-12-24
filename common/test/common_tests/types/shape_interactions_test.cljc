@@ -14,6 +14,7 @@
    [app.common.math :as mth]
    [app.common.schema :as sm]
    [app.common.types.shape :as cts]
+   [app.common.types.shape.easing :as ctse]
    [app.common.types.shape.interactions :as ctsi]
    [app.common.uuid :as uuid]
    [clojure.pprint :refer [pprint]]
@@ -810,6 +811,17 @@
               :delay 600}
              interaction))
     (t/is (some? (ctsi/check-interaction interaction)))))
+
+(t/deftest a-transition-can-be-a-spring
+  (let [interaction (-> ctsi/default-interaction
+                        (ctsi/set-animation-type :slide)
+                        (ctsi/set-easing (ctse/spring 0.3)))]
+    (t/is (= (ctse/spring 0.3) (-> interaction :animation :easing)))
+    (t/is (some? (ctsi/check-interaction interaction)))))
+
+(t/deftest the-scroll-can-not-move-a-spring
+  (let [interaction (assoc-in (make-scroll-interaction) [:animation :easing] (ctse/spring 0.3))]
+    (t/is (thrown? #?(:clj Throwable :cljs :default) (ctsi/check-interaction interaction)))))
 
 (t/deftest scroll-options-can-be-changed
   (let [interaction (-> (make-scroll-interaction)

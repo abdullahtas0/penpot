@@ -216,6 +216,7 @@
              imode    (or (some-> (:interactions-mode params) keyword)
                           :show-on-click)
              frame-id (some-> (:frame-id params) uuid/parse*)
+             device   (:device params)
              share    (:share params)]
 
          [:? {}
@@ -227,6 +228,7 @@
             :index index
             :share-id share-id
             :interactions-mode imode
+            :device-name device
             :share share}]])
 
 

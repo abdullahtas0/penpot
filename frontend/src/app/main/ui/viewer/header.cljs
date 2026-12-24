@@ -23,6 +23,7 @@
    [app.main.ui.exports.assets :refer [progress-widget]]
    [app.main.ui.formats :as fmt]
    [app.main.ui.viewer.comments :refer [comments-menu]]
+   [app.main.ui.viewer.device :refer [device-menu*]]
    [app.main.ui.viewer.interactions :refer [flows-menu* interactions-menu*]]
    [app.util.dom :as dom]
    [app.util.i18n :refer [tr]]
@@ -148,7 +149,7 @@
                      :key (dm/str "hide-interface-" sc)} sc])]])]]]))
 
 (mf/defc header-options
-  [{:keys [section zoom page file index permissions interactions-mode share]}]
+  [{:keys [section zoom page file index device permissions interactions-mode share]}]
   (let [fullscreen?    (mf/deref fullscreen-ref)
         share-open?    (mf/deref share-modal-open-ref)
 
@@ -234,6 +235,7 @@
        :interactions [:*
                       (when index
                         [:> flows-menu* {:page page :index index}])
+                      [:> device-menu* {:device device}]
                       [:> interactions-menu*
                        {:interactions-mode interactions-mode}]]
        :comments [:& comments-menu]
@@ -346,7 +348,7 @@
        [:> icon* {:icon-id i/arrow-down :size "s" :class (stl/css :icon)}]]]]))
 
 (mf/defc header
-  [{:keys [project file page frame zoom section permissions index interactions-mode shown-thumbnails share]}]
+  [{:keys [project file page frame zoom section device permissions index interactions-mode shown-thumbnails share]}]
   (let [in-team?       (:in-team permissions)
         router         (mf/deref refs/router)
         dashboard-href (when in-team?
@@ -443,6 +445,7 @@
                           :icon i/code}])]
 
      [:& header-options {:section section
+                         :device device
                          :permissions permissions
                          :page page
                          :file file

@@ -419,6 +419,20 @@
 ;;
 ;; export type Animation = Dissolve | Slide | Push;
 
+(defn- parse-easing
+  "The name of a curve, its four numbers or a spring."
+  [^js easing]
+  (cond
+    (array? easing)
+    (vec easing)
+
+    (object? easing)
+    {:type (-> (obj/get easing "type") parse-keyword)
+     :bounce (obj/get easing "bounce")}
+
+    :else
+    (parse-keyword easing)))
+
 (defn parse-animation
   [^js animation]
   (when animation
@@ -428,26 +442,26 @@
          :dissolve
          {:animation-type animation-type
           :duration (obj/get animation "duration")
-          :easing (-> (obj/get animation "easing") parse-keyword)}
+          :easing (-> (obj/get animation "easing") parse-easing)}
 
          :slide
          {:animation-type animation-type
           :way (-> (obj/get animation "way") parse-keyword)
           :direction (-> (obj/get animation "direction") parse-keyword)
           :duration (obj/get animation "duration")
-          :easing (-> (obj/get animation "easing") parse-keyword)
+          :easing (-> (obj/get animation "easing") parse-easing)
           :offset-effect (boolean (obj/get animation "offsetEffect"))}
 
          :push
          {:animation-type animation-type
           :direction (-> (obj/get animation "direction") parse-keyword)
           :duration (obj/get animation "duration")
-          :easing (-> (obj/get animation "easing") parse-keyword)}
+          :easing (-> (obj/get animation "easing") parse-easing)}
 
          :smart-animate
          {:animation-type animation-type
           :duration (obj/get animation "duration")
-          :easing (or (-> (obj/get animation "easing") parse-keyword) :ease-out)}
+          :easing (or (-> (obj/get animation "easing") parse-easing) :ease-out)}
 
          nil)))))
 

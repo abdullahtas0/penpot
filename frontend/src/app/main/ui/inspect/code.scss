@@ -115,9 +115,10 @@
 .code-lang-option {
   @include use-typography("headline-small");
 
-  inline-size: px2rem(72);
+  min-inline-size: px2rem(72);
   block-size: $sz-32;
   padding: var(--sp-s);
+  white-space: nowrap;
   color: var(--color-foreground-secondary);
 }
 

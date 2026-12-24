@@ -2554,6 +2554,10 @@ msgstr "Variants properties"
 msgid "inspect.code.expand-panel"
 msgstr "Expand panel"
 
+#: src/app/main/ui/inspect/code.cljs
+msgid "inspect.code.motion-json"
+msgstr "Motion JSON"
+
 #: src/app/main/ui/inspect/right_sidebar.cljs:169
 msgid "inspect.color-space-label"
 msgstr "Select color space"
@@ -6430,6 +6434,26 @@ msgstr "Go to the first board"
 msgid "viewer.header.comments-section"
 msgstr "Comments (%s)"
 
+#: src/app/main/ui/viewer/device.cljs
+msgid "viewer.header.device"
+msgstr "Device"
+
+#: src/app/main/ui/viewer/device.cljs
+msgid "viewer.header.device.large-phone"
+msgstr "Large phone"
+
+#: src/app/main/ui/viewer/device.cljs
+msgid "viewer.header.device.none"
+msgstr "No device"
+
+#: src/app/main/ui/viewer/device.cljs
+msgid "viewer.header.device.phone"
+msgstr "Phone"
+
+#: src/app/main/ui/viewer/device.cljs
+msgid "viewer.header.device.tablet"
+msgstr "Tablet"
+
 #: src/app/main/ui/viewer/interactions.cljs:280
 msgid "viewer.header.dont-show-interactions"
 msgstr "Don't show interactions"
@@ -8406,6 +8430,10 @@ msgid "workspace.options.motion.amount"
 msgstr "Visible %"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.bounce"
+msgstr "Bounce %"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.corners"
 msgstr "Corners"
 
@@ -8548,6 +8576,10 @@ msgid "workspace.options.motion.preset-parallax"
 msgstr "Parallax"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.preset-pop-in"
+msgstr "Pop in"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.preset-press"
 msgstr "Press"
 
@@ -8570,6 +8602,10 @@ msgstr "Letter by letter"
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.preset-split-words"
 msgstr "Word by word"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.preset-spring-up"
+msgstr "Spring up"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.presets"
@@ -8630,6 +8666,22 @@ msgstr "In one piece"
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.split-word"
 msgstr "Word by word"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.spring"
+msgstr "Spring"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.spring-bouncy"
+msgstr "Spring, bouncy"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.spring-smooth"
+msgstr "Spring, smooth"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.spring-snappy"
+msgstr "Spring, snappy"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.stagger"

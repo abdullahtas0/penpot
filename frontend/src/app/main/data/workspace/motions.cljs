@@ -24,6 +24,13 @@
              (ev/event {::ev/name "add-prototype-motion"
                         :trigger trigger})))))
 
+(defn make-preset
+  "The motion of a preset for a layer."
+  [objects {:keys [id]} preset-id]
+  (->> (cfh/get-children-ids objects id)
+       (filter #(cfh/text-shape? objects %))
+       (ctsm/preset-motion preset-id id)))
+
 (defn add-preset
   "Add the same effect to each one of the layers, as only one change."
   [shape-ids preset-id]
@@ -31,13 +38,11 @@
     ptk/WatchEvent
     (watch [_ _ _]
       (rx/of (dwsh/update-shapes shape-ids
-                                 (fn [{:keys [id motions] :as shape} objects]
+                                 (fn [{:keys [motions] :as shape} objects]
                                    (if (and (< (count motions) ctsm/max-motions)
                                             (ctsm/can-have-preset? preset-id shape))
-                                     (let [text-ids (filter #(cfh/text-shape? objects %)
-                                                            (cfh/get-children-ids objects id))]
-                                       (update shape :motions ctsm/add-motion
-                                               (ctsm/preset-motion preset-id id text-ids)))
+                                     (update shape :motions ctsm/add-motion
+                                             (make-preset objects shape preset-id))
                                      shape))
                                  {:with-objects? true})
              (ev/event {::ev/name "add-prototype-motion"

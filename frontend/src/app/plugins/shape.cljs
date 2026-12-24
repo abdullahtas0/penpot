@@ -59,6 +59,7 @@
    [app.plugins.flex :as flex]
    [app.plugins.format :as format]
    [app.plugins.grid :as grid]
+   [app.plugins.motions :as motions]
    [app.plugins.parser :as parser]
    [app.plugins.reflow :as wrfp]
    [app.plugins.register :as r]
@@ -1040,6 +1041,25 @@
                  (fn [[index interaction]]
                    (interaction-proxy plugin-id file-id page-id id interaction index))
                  (d/enumerate interactions))))}
+
+           ;; Motions
+
+           :motions
+           {:this true
+            :get (fn [self] (-> self u/proxy->shape :motions motions/format-motions))
+            :set (fn [self value] (motions/commit-motions plugin-id self value))}
+
+           :addMotionPreset
+           (fn [preset options]
+             (motions/add-preset plugin-id file-id page-id id preset options))
+
+           :getMotionSpec
+           (fn []
+             (motions/get-spec plugin-id file-id page-id id))
+
+           :exportMotion
+           (fn [options]
+             (motions/export-motion plugin-id file-id page-id id options))
 
            ;; Methods
            :resize

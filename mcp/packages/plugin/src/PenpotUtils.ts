@@ -4,6 +4,8 @@ import type {
     Fill,
     FlexLayout,
     GridLayout,
+    MotionExportOptions,
+    MotionSpec,
     Page,
     Rectangle,
     Shape,
@@ -480,6 +482,39 @@ export class PenpotUtils {
             default:
                 throw new Error(`Unsupported export mode: ${mode}`);
         }
+    }
+
+    /**
+     * Returns the motions of the given shape and everything inside it as data.
+     *
+     * @param shape - The shape, usually a whole board
+     * @returns What `shape.getMotionSpec` returns
+     */
+    public static getMotionSpec(shape: Shape | null): MotionSpec | null {
+        if (!shape) {
+            throw new Error("The shape was not found");
+        }
+        return shape.getMotionSpec();
+    }
+
+    /**
+     * Takes pictures of a motion of the given shape in some moments.
+     *
+     * @param shape - The shape that starts the motion
+     * @param options - The options of `shape.exportMotion`
+     * @returns What `shape.exportMotion` returns, with the image as a base64 string
+     */
+    public static async previewMotion(shape: Shape | null, options: MotionExportOptions): Promise<object> {
+        if (!shape) {
+            throw new Error("The shape was not found");
+        }
+        const { image, ...rest } = await shape.exportMotion(options);
+        // the arguments of a function are limited, so the bytes go in chunks
+        let binary = "";
+        for (let i = 0; i < image.length; i += 0x8000) {
+            binary += String.fromCharCode(...image.subarray(i, i + 0x8000));
+        }
+        return { ...rest, image: btoa(binary) };
     }
 
     /**

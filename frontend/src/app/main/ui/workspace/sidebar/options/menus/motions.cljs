@@ -13,6 +13,7 @@
    [app.common.math :as mth]
    [app.common.types.color :as clr]
    [app.common.types.fills :as types.fills]
+   [app.common.types.shape.easing :as ctse]
    [app.common.types.shape.motion :as ctsm]
    [app.common.uuid :as uuid]
    [app.main.data.workspace.motions :as dwm]
@@ -27,6 +28,7 @@
    [app.main.ui.ds.controls.numeric-input :refer [numeric-input*]]
    [app.main.ui.ds.controls.select :refer [select*]]
    [app.main.ui.ds.foundations.assets.icon :as i]
+   [app.main.ui.workspace.sidebar.options.menus.easing :as easing]
    [app.main.ui.workspace.sidebar.options.menus.input-wrapper-tokens :refer [numeric-input-wrapper*]]
    [app.main.ui.workspace.sidebar.options.menus.interactions :refer [prototype-pill*]]
    [app.main.ui.workspace.sidebar.options.rows.color-row :refer [color-row*]]
@@ -83,6 +85,8 @@
     :fade-up     (tr "workspace.options.motion.preset-fade-up")
     :fade-in     (tr "workspace.options.motion.preset-fade-in")
     :scale-in    (tr "workspace.options.motion.preset-scale-in")
+    :pop-in      (tr "workspace.options.motion.preset-pop-in")
+    :spring-up   (tr "workspace.options.motion.preset-spring-up")
     :split-words (tr "workspace.options.motion.preset-split-words")
     :split-letters (tr "workspace.options.motion.preset-split-letters")
     :parallax    (tr "workspace.options.motion.preset-parallax")
@@ -104,23 +108,17 @@
     :else
     (dm/str duration " ms")))
 
-(defn- easing-options
-  []
-  [{:icon i/easing-linear      :id "linear"      :label (tr "workspace.options.interaction-easing-linear")}
-   {:icon i/easing-ease        :id "ease"        :label (tr "workspace.options.interaction-easing-ease")}
-   {:icon i/easing-ease-in     :id "ease-in"     :label (tr "workspace.options.interaction-easing-ease-in")}
-   {:icon i/easing-ease-out    :id "ease-out"    :label (tr "workspace.options.interaction-easing-ease-out")}
-   {:icon i/easing-ease-in-out :id "ease-in-out" :label (tr "workspace.options.interaction-easing-ease-in-out")}])
-
 (def ^:private token-prefix "token:")
 
 (defn- curve-options
-  "The curves with a name, the tokens and, if it's none of them, the one that the
-  motion has."
-  [{:keys [easing tokens]} curve-tokens]
+  "The curves with a name, the springs, the tokens and, if it's none of them, the
+  one that the motion has. The scroll has no time for a spring."
+  [{:keys [trigger easing tokens]} curve-tokens]
   (let [token-name (:easing tokens)
-        curve      (when-not (keyword? easing) (ctsm/easing->css easing))]
-    (cond-> (into (easing-options)
+        own-option (easing/own-option easing)]
+    (cond-> (into (cond-> (easing/easing-options)
+                    (not= :scroll trigger)
+                    (into (easing/spring-options)))
                   (comp (filter #(some? (:resolved-value %)))
                         (map (fn [{:keys [name]}]
                                {:id (dm/str token-prefix name) :label name})))
@@ -128,14 +126,14 @@
       (and (some? token-name) (not-any? #(= token-name (:name %)) curve-tokens))
       (conj {:id (dm/str token-prefix token-name) :label token-name})
 
-      (and (some? curve) (nil? token-name))
-      (conj {:id curve :label curve}))))
+      (and (some? own-option) (nil? token-name))
+      (conj own-option))))
 
 (defn- get-curve-option
   [{:keys [easing tokens]}]
   (if-let [token-name (:easing tokens)]
     (dm/str token-prefix token-name)
-    (ctsm/easing->css easing)))
+    (easing/get-easing-id easing)))
 
 (defn- origin-options
   []
@@ -217,6 +215,47 @@
                          :max max
                          :on-change change-value
                          :value (mth/precision (* unit (ctsm/get-step-value steps at attr)) 2)}]]))
+
+(def ^:private curve-width 120)
+(def ^:private curve-height 40)
+
+(mf/defc spring-curve*
+  "How the spring goes from the start, that is below, to the line of its end."
+  {::mf/private true}
+  [{:keys [easing]}]
+  (let [path
+        (mf/with-memo [easing]
+          (->> (range (inc curve-width))
+               (map (fn [x]
+                      (let [value (ctse/easing-value easing (/ x curve-width))]
+                        (dm/str x "," (mth/precision (- curve-height (* 0.8 curve-height value)) 2)))))
+               (str/join " ")))
+        end (* 0.2 curve-height)]
+    [:svg {:class (stl/css :curve)
+           :view-box (dm/str "0 0 " curve-width " " curve-height)
+           :preserve-aspect-ratio "none"
+           :aria-hidden true}
+     [:line {:class (stl/css :curve-end) :x1 0 :x2 curve-width :y1 end :y2 end}]
+     [:polyline {:class (stl/css :curve-line) :points path}]]))
+
+(mf/defc spring-fields*
+  {::mf/private true}
+  [{:keys [easing on-change]}]
+  (let [change-bounce
+        (mf/use-fn
+         (mf/deps on-change)
+         (fn [value]
+           (when (number? value)
+             (on-change (ctse/spring (/ value 100))))))]
+    [:*
+     [:> row* {:label (tr "workspace.options.motion.bounce")}
+      [:> numeric-input* {:property (tr "workspace.options.motion.bounce")
+                          :min 0
+                          :max (* 100 ctse/max-bounce)
+                          :on-change change-bounce
+                          :value (mth/precision (* 100 (:bounce easing)) 2)}]]
+     [:div {:class (stl/css :curve-place)}
+      [:> spring-curve* {:easing easing}]]]))
 
 (defn- color->look-fill
   [{:keys [color opacity gradient]}]
@@ -535,18 +574,18 @@
         detach-duration
         (mf/use-fn (mf/deps update-motion) #(update-motion ctsm/detach-token :duration))
 
+        change-spring
+        (mf/use-fn (mf/deps update-motion) #(update-motion ctsm/set-value :easing %))
+
         change-easing
         (mf/use-fn
          (mf/deps update-motion curve-tokens)
          (fn [value]
-           (cond
-             (str/starts-with? value token-prefix)
+           (if (str/starts-with? value token-prefix)
              (when-let [token (d/seek #(= value (dm/str token-prefix (:name %))) curve-tokens)]
                (update-motion ctsm/set-token :easing token))
-
-             ;; The curve that it already has is the only one without a name
-             (not (str/starts-with? value "cubic-bezier"))
-             (update-motion ctsm/set-value :easing (keyword value)))))
+             (some->> (easing/parse-easing-id value)
+                      (update-motion ctsm/set-value :easing)))))
 
         change-delay    (mf/use-fn (mf/deps change-time) (partial change-time :delay))
         change-stagger  (mf/use-fn (mf/deps change-time) (partial change-time :stagger))
@@ -641,6 +680,10 @@
                         :has-portal true
                         :options (curve-options motion curve-tokens)
                         :on-change change-easing}]])
+
+        (when (and (nil? marquee) (ctse/spring? (:easing motion)))
+          [:> spring-fields* {:easing (:easing motion)
+                              :on-change change-spring}])
 
         (when (= :appear (:trigger motion))
           [:> row* {:label (tr "workspace.options.motion.repeat")}

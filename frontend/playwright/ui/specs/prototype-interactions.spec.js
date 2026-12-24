@@ -72,6 +72,17 @@ test("Smart animate is only offered to navigate", async ({ page }) => {
   await expect(animation.filter({ hasText: "Smart animate" })).toBeVisible();
   await expect(animation.filter({ hasText: "Ease out" })).toBeVisible();
 
+  // It can be a spring, that has a bounce
+  const bounce = sidebar.getByRole("textbox", { name: "Bounce %" });
+  await expect(bounce).toHaveCount(0);
+  await animation.filter({ hasText: "Ease out" }).click();
+  await page.getByRole("option", { name: "Spring, snappy" }).click();
+  await expect(bounce).toHaveValue("15");
+  await bounce.fill("40");
+  await bounce.press("Enter");
+  await expect(bounce).toHaveValue("40");
+  await expect(animation.filter({ hasText: "Spring" })).toBeVisible();
+
   await animation.filter({ hasText: "Navigate to" }).click();
   await page.getByRole("option", { name: "Open overlay" }).click();
   await expect(animation.filter({ hasText: "Smart animate" })).toHaveCount(0);

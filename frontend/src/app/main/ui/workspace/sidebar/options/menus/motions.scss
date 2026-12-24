@@ -59,6 +59,29 @@
   grid-column: span 5;
 }
 
+.curve-place {
+  grid-column: span 8;
+}
+
+.curve {
+  display: block;
+  inline-size: 100%;
+  block-size: $sz-40;
+}
+
+.curve-line,
+.curve-end {
+  fill: none;
+  stroke: var(--color-accent-primary);
+  stroke-width: $b-2;
+  vector-effect: non-scaling-stroke;
+}
+
+.curve-end {
+  stroke: var(--color-background-quaternary);
+  stroke-width: $b-1;
+}
+
 .order {
   display: flex;
   gap: var(--sp-xs);

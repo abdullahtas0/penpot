@@ -193,6 +193,43 @@ test("A motion can start when its layer appears", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("A motion can move like a spring", async ({ page }) => {
+  const { menu } = await openBoard(page);
+  await addMotion(menu);
+  const curve = (name) => menu.getByRole("combobox").filter({ hasText: name });
+  await expect(field(menu, "Bounce %")).toHaveCount(0);
+
+  await curve("Ease out").click();
+  await page.getByRole("option", { name: "Spring, bouncy" }).click();
+  await expect(field(menu, "Bounce %")).toHaveValue("30");
+
+  await fill(field(menu, "Bounce %"), "45");
+  await expect(field(menu, "Bounce %")).toHaveValue("45");
+  await expect(curve("Spring")).toBeVisible();
+  // More than this can't be drawn with a css curve
+  await fill(field(menu, "Bounce %"), "90");
+  await expect(field(menu, "Bounce %")).toHaveValue("50");
+
+  await field(menu, "Bounce %").blur();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(field(menu, "Bounce %")).toHaveValue("45");
+
+  // The scroll has no time for it
+  await curve("Hover").click();
+  await page.getByRole("option", { name: "While scrolling" }).click();
+  await expect(field(menu, "Bounce %")).toHaveCount(0);
+  await expect(curve("Linear")).toBeVisible();
+});
+
+test("An effect can be a spring", async ({ page }) => {
+  const { menu } = await openBoard(page);
+  await addEffect(menu, "Pop in");
+  await expect(menu.getByText("1 layer · 500 ms")).toBeVisible();
+  await menu.getByRole("button", { name: "Edit motion" }).click();
+  await expect(field(menu, "Scale %, Start")).toHaveValue("60");
+  await expect(field(menu, "Bounce %")).toHaveValue("30");
+});
+
 test("A motion can follow the scroll", async ({ page }) => {
   const { menu } = await openBoard(page);
   await addEffect(menu, "Parallax");

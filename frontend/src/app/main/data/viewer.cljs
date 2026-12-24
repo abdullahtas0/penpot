@@ -552,6 +552,69 @@
         (->> (rp/cmd! :get-comments {:thread-id thread-id})
              (rx/map #(partial fetched %)))))))
 
+;; --- Device
+
+(def devices
+  "The screens where a prototype can be seen, in the pixels of the design."
+  [{:id :phone :width 390 :height 844 :radius 48}
+   {:id :large-phone :width 412 :height 915 :radius 32}
+   {:id :tablet :width 834 :height 1194 :radius 20}])
+
+(def device-bezel
+  "The width of the frame that is drawn around the screen."
+  10)
+
+(def ^:private device-margin
+  "The space that is left around the screen, with its frame."
+  20)
+
+(defn get-device
+  "The device of the route. Only the prototype is played in it."
+  [{:keys [device section]}]
+  (when (contains? #{nil "interactions"} section)
+    (d/seek #(= device (name (:id %))) devices)))
+
+(defn- get-fit-size
+  "The size of what has to fit in the window: the device or, without it, the
+  board."
+  [state frame-rect]
+  (if-let [{:keys [width height]} (get-device (rt/get-params state))]
+    {:width (+ width (* 2 device-margin))
+     :height (+ height (* 2 device-margin))}
+    frame-rect))
+
+(defn set-device
+  "Play the prototype in the screen of a device, or in the window without `id`."
+  [id]
+  (assert (or (nil? id) (some #(= id (:id %)) devices)) "expected a known device")
+
+  (ptk/reify ::set-device
+    ptk/WatchEvent
+    (watch [_ state _]
+      (let [params (rt/get-params state)]
+        (rx/of (rt/nav :viewer
+                       (if (some? id)
+                         (assoc params :device (name id))
+                         (dissoc params :device))
+                       {::rt/replace true})
+               (ev/event {::ev/name "set-viewer-device"
+                          :device (if (some? id) (name id) "none")}))))))
+
+(def adapt-zoom-to-device
+  "The real size of the device, or less if it's bigger than the window."
+  (ptk/reify ::adapt-zoom-to-device
+    ptk/UpdateEvent
+    (update [_ state]
+      (let [{:keys [width height]} (get-fit-size state nil)
+            window (dm/get-in state [:viewer-local :viewport-size])]
+        (if (and (some? width) (some? window))
+          (-> state
+              (assoc-in [:viewer-local :zoom] (min 1
+                                                   (/ (:width window) width)
+                                                   (/ (:height window) height)))
+              (d/dissoc-in [:viewer-local :zoom-type]))
+          state)))))
+
 ;; --- Zoom Management
 
 (def update-zoom-querystring
@@ -607,8 +670,9 @@
 
             frames  (dm/get-in state [:viewer :pages page-id :frames])
             index   (min (or index 0) (max 0 (dec (count frames))))
-            srect   (-> (get frames index)
-                        (get :selrect))
+            srect   (some->> (get frames index)
+                             (:selrect)
+                             (get-fit-size state))
             osize   (dm/get-in state [:viewer-local :viewport-size])]
         ;; a page without boards has nothing to fit
         (if (some? srect)
@@ -634,8 +698,9 @@
 
             frames  (dm/get-in state [:viewer :pages page-id :frames])
             index   (min (or index 0) (max 0 (dec (count frames))))
-            srect   (-> (get frames index)
-                        (get :selrect))
+            srect   (some->> (get frames index)
+                             (:selrect)
+                             (get-fit-size state))
 
             osize   (dm/get-in state [:viewer-local :viewport-size])]
         ;; a page without boards has nothing to fill

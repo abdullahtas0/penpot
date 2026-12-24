@@ -4,6 +4,8 @@
 
 - **plugin-types, plugins-runtime:** Added the `SmartAnimate` animation (`type: 'smart-animate'`) for the `navigate-to` action. The layers with the same name and type in both boards move from one place to the other.
 - **plugin-types, plugins-runtime:** Added the `while-scrolling` trigger and its action `AnimateTo` (`type: 'animate-to'`) for boards. The board animates towards another one with the scroll.
+- **plugin-types, plugins-runtime:** Added `shape.motions`, the movements that a shape starts inside of its board, `shape.addMotionPreset()` to add one of the effects of the editor, `shape.exportMotion()` to take pictures of a motion, and `shape.getMotionSpec()` to get the motions as data for other platforms.
+- **plugin-types, plugins-runtime:** The animations of the interactions can have a spring or a cubic bezier as their `easing`.
 
 ### 🩹 Fixes
 

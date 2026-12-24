@@ -2605,6 +2605,10 @@ msgstr "Propiedades de las variantes"
 msgid "inspect.code.expand-panel"
 msgstr "Expandir panel"
 
+#: src/app/main/ui/inspect/code.cljs
+msgid "inspect.code.motion-json"
+msgstr "JSON de movimiento"
+
 #: src/app/main/ui/inspect/right_sidebar.cljs:169
 msgid "inspect.color-space-label"
 msgstr "Seleccionar espacio de color"
@@ -6500,6 +6504,26 @@ msgstr "Ir al primer tablero"
 msgid "viewer.header.comments-section"
 msgstr "Comentarios (%s)"
 
+#: src/app/main/ui/viewer/device.cljs
+msgid "viewer.header.device"
+msgstr "Dispositivo"
+
+#: src/app/main/ui/viewer/device.cljs
+msgid "viewer.header.device.large-phone"
+msgstr "Móvil grande"
+
+#: src/app/main/ui/viewer/device.cljs
+msgid "viewer.header.device.none"
+msgstr "Sin dispositivo"
+
+#: src/app/main/ui/viewer/device.cljs
+msgid "viewer.header.device.phone"
+msgstr "Móvil"
+
+#: src/app/main/ui/viewer/device.cljs
+msgid "viewer.header.device.tablet"
+msgstr "Tableta"
+
 #: src/app/main/ui/viewer/interactions.cljs:280
 msgid "viewer.header.dont-show-interactions"
 msgstr "No mostrar interacciones"
@@ -8490,6 +8514,10 @@ msgid "workspace.options.motion.amount"
 msgstr "Visible %"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.bounce"
+msgstr "Rebote %"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.corners"
 msgstr "Esquinas"
 
@@ -8632,6 +8660,10 @@ msgid "workspace.options.motion.preset-parallax"
 msgstr "Paralaje"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.preset-pop-in"
+msgstr "Aparecer con rebote"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.preset-press"
 msgstr "Pulsar"
 
@@ -8654,6 +8686,10 @@ msgstr "Letra a letra"
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.preset-split-words"
 msgstr "Palabra a palabra"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.preset-spring-up"
+msgstr "Subir con muelle"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.presets"
@@ -8714,6 +8750,22 @@ msgstr "En una pieza"
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.split-word"
 msgstr "Palabra a palabra"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.spring"
+msgstr "Muelle"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.spring-bouncy"
+msgstr "Muelle, con rebote"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.spring-smooth"
+msgstr "Muelle, suave"
+
+#: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
+msgid "workspace.options.motion.spring-snappy"
+msgstr "Muelle, ágil"
 
 #: src/app/main/ui/workspace/sidebar/options/menus/motions.cljs
 msgid "workspace.options.motion.stagger"

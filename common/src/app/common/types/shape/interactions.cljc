@@ -11,6 +11,7 @@
    [app.common.geom.point :as gpt]
    [app.common.schema :as sm]
    [app.common.schema.generators :as sg]
+   [app.common.types.shape.easing :as ctse]
    [app.common.uri :as uri]
    [cuerdas.core :as str]))
 
@@ -67,11 +68,7 @@
     :bottom-center})
 
 (def easing-types
-  #{:linear
-    :ease
-    :ease-in
-    :ease-out
-    :ease-in-out})
+  ctse/easing-types)
 
 (def direction-types
   #{:right
@@ -89,7 +86,7 @@
   [:map {:title "AnimationDisolve"}
    [:animation-type [:= :dissolve]]
    [:duration ::sm/safe-int]
-   [:easing [::sm/one-of easing-types]]
+   [:easing ctse/schema:easing]
    [:way {:optional true} [::sm/one-of way-types]]
    [:offset-effect {:optional true} :boolean]
    [:direction {:optional true} [::sm/one-of direction-types]]])
@@ -98,7 +95,7 @@
   [:map {:title "AnimationSlide"}
    [:animation-type [:= :slide]]
    [:duration ::sm/safe-int]
-   [:easing [::sm/one-of easing-types]]
+   [:easing ctse/schema:easing]
    [:way [::sm/one-of way-types]]
    [:direction [::sm/one-of direction-types]]
    [:offset-effect :boolean]])
@@ -107,14 +104,14 @@
   [:map {:title "PushAnimation"}
    [:animation-type [:= :push]]
    [:duration ::sm/safe-int]
-   [:easing [::sm/one-of easing-types]]
+   [:easing ctse/schema:easing]
    [:direction [::sm/one-of direction-types]]])
 
 (def schema:smart-animate-animation
   [:map {:title "SmartAnimateAnimation"}
    [:animation-type [:= :smart-animate]]
    [:duration ::sm/safe-int]
-   [:easing [::sm/one-of easing-types]]])
+   [:easing ctse/schema:easing]])
 
 (def schema:animation
   [:multi {:dispatch :animation-type
@@ -213,7 +210,11 @@
    [:scroll-start [::sm/one-of scroll-start-types]]
    [:scroll-distance schema:scroll-distance]
    [:scroll-pin :boolean]
-   [:animation schema:smart-animate-animation]])
+   ;; The scroll says how much is done, so there is no time for a spring
+   [:animation [:and
+                schema:smart-animate-animation
+                [:fn {:error/message "the scroll can't move a spring"}
+                 #(not (ctse/spring? (:easing %)))]]]])
 
 (def schema:interaction
   [:schema {:title "Interaction"
@@ -759,6 +760,9 @@
 
   (update interaction :animation assoc :duration duration))
 
+(def ^:private valid-easing?
+  (sm/lazy-validator ctse/schema:easing))
+
 (defn has-easing?
   [interaction]
   (#{:dissolve :slide :push :smart-animate} (-> interaction :animation :animation-type)))
@@ -767,7 +771,7 @@
   [interaction easing]
 
   (assert (check-interaction interaction))
-  (assert (contains? easing-types easing)
+  (assert (valid-easing? easing)
           "expected valid easing")
   (assert (has-easing? interaction)
           "expected compatible interaction map")

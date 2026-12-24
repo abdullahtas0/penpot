@@ -7,6 +7,7 @@
 (ns app.util.code-gen
   (:require
    [app.util.code-beautify :as cb]
+   [app.util.code-gen.json-motion :as json]
    [app.util.code-gen.markup-html :as html]
    [app.util.code-gen.markup-svg :as svg]
    [app.util.code-gen.script-motion :as script]
@@ -44,6 +45,11 @@
   "The script of the motions that the css can't play, or nil if there is none."
   [objects all-shapes]
   (script/generate-script objects all-shapes))
+
+(defn generate-motion-json
+  "The motions as data for the other platforms, or nil if there is none."
+  [objects all-shapes]
+  (json/generate-motion-json objects all-shapes))
 
 (defn prelude
   [type]

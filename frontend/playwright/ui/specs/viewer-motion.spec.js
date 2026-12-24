@@ -20,6 +20,8 @@ const strip = "ce200000-0001-0000-0000-000000000016";
 const logo = "ce200000-0001-0000-0000-000000000017";
 const link = "ce200000-0001-0000-0000-000000000018";
 const words = "ce200000-0001-0000-0000-000000000019";
+const springy = "ce200000-0001-0000-0000-000000000020";
+const swing = "ce200000-0001-0000-0000-000000000021";
 const back = "ce200000-0002-0000-0000-000000000002";
 
 const layer = (viewer, id) =>
@@ -128,6 +130,57 @@ test("A hover that ends halfway comes back from there", async ({ page }) => {
     const elapsed = Math.max(17, frames[i][0] - frames[i - 1][0]);
     const jump = Math.abs(frames[i][1] - frames[i - 1][1]);
     expect(jump).toBeLessThan(0.0075 * (elapsed / 17) + 0.02);
+  }
+});
+
+// Note the scale of each frame of a layer, that goes slower than it should
+const noteScales = (viewer, id, rate) =>
+  moved(viewer, id).evaluate((node, rate) => {
+    window.scales = [];
+    const note = (time) => {
+      for (const animation of node.getAnimations()) {
+        animation.playbackRate = rate;
+      }
+      const matrix = new DOMMatrix(getComputedStyle(node).transform);
+      window.scales.push([time, matrix.a]);
+      requestAnimationFrame(note);
+    };
+    requestAnimationFrame(note);
+  }, rate);
+
+test("A spring goes past its end and then stays in it", async ({ page }) => {
+  const viewer = await openPage(page);
+  await noteScales(viewer, springy, 0.5);
+
+  await hover(viewer, springy);
+  await expect.poll(() => isStill(viewer, springy)).toBe(false);
+  await expect.poll(() => isStill(viewer, springy)).toBe(true);
+  expect(await scale(viewer, springy)).toBeCloseTo(1.5, 4);
+
+  // With this bounce it goes a 4.6% further
+  const scales = await page.evaluate(() => window.scales.map(([, s]) => s));
+  const top = Math.max(...scales);
+  expect(top).toBeGreaterThan(1.515);
+  expect(top).toBeLessThan(1.525);
+});
+
+test("A spring that ends past its place comes back from there", async ({
+  page,
+}) => {
+  const viewer = await openPage(page);
+  await noteScales(viewer, springy, 0.1);
+
+  await hover(viewer, springy);
+  await page.waitForFunction(() => window.scales.at(-1)[1] > 1.512);
+  await leave(viewer);
+  await page.waitForFunction(() => window.scales.at(-1)[1] < 1.3);
+
+  // At this speed it goes 0.02 in each frame. A slow frame can go further
+  const scales = await page.evaluate(() => window.scales);
+  for (let i = 1; i < scales.length; i++) {
+    const elapsed = Math.max(17, scales[i][0] - scales[i - 1][0]);
+    const jump = Math.abs(scales[i][1] - scales[i - 1][1]);
+    expect(jump).toBeLessThan(0.02 * (elapsed / 17));
   }
 });
 
@@ -654,8 +707,9 @@ test("The layers of a marquee go around without a jump", async ({ page }) => {
     const logos = [...node.querySelectorAll(`[id='shape-${logo}']`)];
     const [animation] = node.getAnimations();
     const frames = [];
-    const start = performance.now();
-    while (performance.now() - start < 2000) {
+    const { duration } = animation.effect.getTiming();
+    const start = animation.currentTime;
+    while (animation.currentTime - start < 2.2 * duration) {
       await new Promise(requestAnimationFrame);
       frames.push({
         time: animation.currentTime,
@@ -678,9 +732,7 @@ test("The layers of a marquee go around without a jump", async ({ page }) => {
         if (place < board.right - way) jump = Math.max(jump, nearest);
       }
     }
-    const turns = Math.floor(
-      frames.at(-1).time / animation.effect.getTiming().duration,
-    );
+    const turns = Math.floor((frames.at(-1).time - start) / duration);
     return { jump, turns, empty: frames.some((f) => !f.places.length) };
   }, logo);
   expect(result.turns).toBeGreaterThanOrEqual(2);
@@ -794,10 +846,31 @@ test("The exported code plays the same motions", async ({ page, context }) => {
   await expect.poll(() => scale(viewer, image)).toBeCloseTo(1.5, 2);
   const preview = await scale(viewer, image);
 
+  // A loop with a curve and more than two steps, in a point of its time
+  const readAt300 = (node) => {
+    const [animation] = node.getAnimations();
+    animation.pause();
+    animation.currentTime = 300;
+    const { translate, transform } = getComputedStyle(node);
+    return translate === "none"
+      ? new DOMMatrix(transform).e
+      : parseFloat(translate);
+  };
+  await scrollTo(viewer, 1700);
+  const loop = layer(viewer, swing).locator("> [data-motion='loop']");
+  await expect
+    .poll(() => loop.evaluate((node) => node.getAnimations().length))
+    .toBe(1);
+  const swingPreview = await loop.evaluate(readAt300);
+
   await viewer.showCode();
   await page.getByRole("combobox", { name: "Switch inspect tab" }).click();
   await page.getByRole("option", { name: "Code" }).click();
-  await expect(page.getByRole("button", { name: "JS" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "JS", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Motion JSON" })).toBeVisible();
+  await expect(page.getByText('"trigger": "scroll"').first()).toBeVisible();
   await page.getByRole("button", { name: "Copy all code" }).click();
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
@@ -835,6 +908,9 @@ test("The exported code plays the same motions", async ({ page, context }) => {
   // Loop
   const angle = await css(planet, "rotate");
   await expect.poll(() => css(planet, "rotate")).not.toBe(angle);
+
+  const swingCode = await element(swing).evaluate(readAt300);
+  expect(Math.abs(swingPreview - swingCode)).toBeLessThan(0.5);
 
   // Appear
   expect(await css(late, "opacity")).toBe("0");
@@ -878,4 +954,77 @@ test("The exported code plays the same motions", async ({ page, context }) => {
   await site.setContent(code);
   await expect.poll(() => css(late, "opacity")).toBe("1");
   await expect(logos).toHaveCount(1);
+});
+
+// What the exporter does to take the pictures of a motion
+const capture = async (page, motionId) => {
+  await page.addInitScript(() => {
+    globalThis.penpotMotionCapture = {};
+  });
+  const viewer = await openPage(page);
+  await page.waitForFunction(() => globalThis.penpotMotionCapture.start);
+  const info = await page.evaluate(
+    (id) => globalThis.penpotMotionCapture.start(id),
+    motionId,
+  );
+  const seek = (at) =>
+    page.evaluate(
+      ([id, at]) => globalThis.penpotMotionCapture.seek(id, at),
+      [motionId, at],
+    );
+  return { viewer, info, seek };
+};
+
+const hoverMotion = "ce200000-0009-0000-0000-000000000001";
+const depthMotion = "ce200000-0003-0000-0000-000000000014";
+
+test("A capture goes to any moment of a hover, and back", async ({ page }) => {
+  const { viewer, info, seek } = await capture(page, hoverMotion);
+  // 300 ms, and the last of the three layers waits two times 40
+  expect(info).toMatchObject({ trigger: "hover", duration: 380, moves: true });
+
+  const middle = await seek(150);
+  expect(middle.map((item) => item.id)).toEqual([image, title, card]);
+  expect(middle[0].values.scale).toBeCloseTo(1.25, 2);
+  // What it says is what the page shows
+  expect((await read(viewer, image)).scale).toBeCloseTo(1.25, 2);
+
+  const end = await seek(1000);
+  expect(end[0].values.scale).toBe(1.5);
+  expect(end[1].values).toMatchObject({ y: 0, opacity: 1 });
+  expect((await seek(150))[0].values.scale).toBeCloseTo(1.25, 2);
+});
+
+test("A capture of the scroll goes with the part of the way", async ({
+  page,
+}) => {
+  const { viewer, seek } = await capture(page, depthMotion);
+  expect((await seek(0.25))[0].values.y).toBeCloseTo(-30, 2);
+  expect(await offset(viewer, depth)).toBeCloseTo(-30, 2);
+  expect((await seek(1))[0].values.y).toBeCloseTo(60, 2);
+});
+
+test("A capture of a loop only counts its own motion", async ({ page }) => {
+  // The same layer floats and spins
+  const { info, seek } = await capture(
+    page,
+    "ce200000-0003-0000-0000-000000000015",
+  );
+  expect(info).toMatchObject({ trigger: "loop", duration: 1000 });
+  const [layer] = await seek(500);
+  expect(layer.values).toMatchObject({ y: -10, rotate: 0 });
+  // It goes and comes back
+  expect((await seek(1500))[0].values.y).toBeCloseTo(-10, 2);
+  expect((await seek(1000))[0].values.y).toBeCloseTo(-20, 2);
+});
+
+test("In a capture nothing starts by itself nor covers the board", async ({
+  page,
+}) => {
+  const { viewer, info } = await capture(page, "another");
+  expect(info).toBeNull();
+  await expect(page.getByRole("button", { name: "Next" })).toHaveCount(0);
+  await scrollTo(viewer, 700);
+  await page.waitForTimeout(500);
+  expect(await opacity(viewer, late)).toBe(0);
 });

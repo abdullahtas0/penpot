@@ -271,3 +271,35 @@
 [data-chrome-hidden="true"] .thumbnails-close {
   display: none;
 }
+
+/** DEVICE
+
+    The section that has the scroll is the screen, so what depends on it, like
+    the motions, sees the same as in the device.
+*/
+.viewer-content.with-device {
+  overflow: auto;
+}
+
+.viewer-section.device-screen {
+  place-self: safe center;
+  align-items: flex-start;
+  overflow: hidden auto;
+  background-color: var(--color-background-secondary);
+  scrollbar-width: none;
+}
+
+/** PHONE
+
+    The prototype takes all the screen, that grows when the browser hides its
+    bars.
+*/
+[data-phone="true"] .viewer-content,
+[data-phone="true"] .viewer-section {
+  block-size: 100dvh;
+}
+
+[data-phone="true"] .viewer-section {
+  overflow: hidden auto;
+  scrollbar-width: none;
+}

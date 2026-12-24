@@ -16,6 +16,7 @@
    [app.common.data.macros :as dm]
    [app.common.files.helpers :as cfh]
    [app.common.geom.rect :as grc]
+   [app.common.types.shape.easing :as ctse]
    [app.common.types.shape.motion :as ctsm]
    [app.common.types.shape.smart-animate :as ctsa]
    [app.common.uuid :as uuid]
@@ -229,9 +230,9 @@
       (finish layer)
       (let [animation (.animate ^js (:node @layer)
                                 (make-keyframes steps (:center current) center)
-                                #js {:duration duration
+                                #js {:duration (ctse/play-duration duration easing)
                                      :delay delay
-                                     :easing (ctsm/easing->css easing)
+                                     :easing (ctse/easing->css easing)
                                      :fill "both"})]
         ;; The new one is already over the old one, so there is no empty frame
         (stop layer)
@@ -258,9 +259,9 @@
                      (let [center    (ctsm/origin-point selrect :center)
                            animation (.animate ^js node
                                                (make-keyframes steps center center)
-                                               #js {:duration duration
+                                               #js {:duration (ctse/play-duration duration easing)
                                                     :delay (+ delay (split/piece-delay split index))
-                                                    :easing (ctsm/easing->css easing)
+                                                    :easing (ctse/easing->css easing)
                                                     :fill "both"})]
                        (when (= index last-index)
                          (set! (.-onfinish ^js animation)
@@ -287,9 +288,11 @@
   its movement. The nodes of the loops are between the layer and its looks."
   [layer track {:keys [duration delay easing]}]
   (let [current    (if (some-> track get-look) (look-key track) "drawn")
+        easing     (ctse/without-bounce easing)
         transition (if (reduced-motion?)
                      "none"
-                     (dm/str "opacity " duration "ms " (ctsm/easing->css easing) " " delay "ms"))
+                     (dm/str "opacity " (ctse/play-duration duration easing) "ms "
+                             (ctse/easing->css easing) " " delay "ms"))
         selector   (dm/str ":scope"
                            (str/repeat " > [data-motion=loop]" (:loops @layer))
                            " > [data-motion=looks] > [data-look]")]
@@ -567,9 +570,9 @@
       (vswap! layer assoc :animation
               (.animate ^js node
                         (make-keyframes (get-steps track) center center)
-                        #js {:duration duration
+                        #js {:duration (ctse/play-duration duration easing)
                              :delay (ctsm/target-delay motion index)
-                             :easing (ctsm/easing->css easing)
+                             :easing (ctse/easing->css easing)
                              :direction (d/name (get motion :direction :normal))
                              :iterations js/Infinity
                              :fill "backwards"})))))
@@ -606,6 +609,15 @@
 
 ;; --- Screen
 
+(defn- get-capture
+  []
+  (obj/get globals/global "penpotMotionCapture"))
+
+(defn capturing?
+  "Check if the page is only open to take pictures of a motion."
+  []
+  (some? (get-capture)))
+
 (defn- watch
   "Start the motions of the layers that are in the screen. Returns the function
   that stops watching them."
@@ -632,7 +644,7 @@
         loops?  (and (seq (:loops player))
                      (or (not is-still) is-settled)
                      (not (reduced-motion?)))
-        watch?  (or active? loops?)]
+        watch?  (and (or active? loops?) (not (capturing?)))]
     ;; The board can be the same as before, and then it starts again
     (mf/with-layout-effect [player active?]
       (when active?
@@ -734,7 +746,7 @@
             animation (.animate ^js (:node @layer)
                                 (make-keyframes (get-steps track) center center)
                                 #js {:duration scroll-time
-                                     :easing (ctsm/easing->css (:easing motion))
+                                     :easing (ctse/easing->css (:easing motion))
                                      :fill "both"})]
         (.pause ^js animation)
         (stop layer)
@@ -781,11 +793,14 @@
               on-resize (fn [_]
                           (vreset! move (prepare-scroll player section size zoom))
                           (@move))
-              keys      [(events/listen section "scroll" on-scroll)
-                         (events/listen globals/window "resize" on-resize)]]
+              key       (events/listen section "scroll" on-scroll)
+              ;; It can change without the window, when a device is chosen
+              observer  (js/ResizeObserver. on-resize)]
           (@move)
+          (.observe observer section)
           (fn []
-            (run! events/unlistenByKey keys)
+            (events/unlistenByKey key)
+            (.disconnect observer)
             (some-> @pending js/cancelAnimationFrame)))))))
 
 (defn use-viewport-ref
@@ -902,6 +917,118 @@
 
 ;; --- Components
 
+;; --- Capture
+;;
+;; The exporter takes pictures of a motion in some moments. It leaves an object in
+;; the page before loading it, and here it receives the functions to start one
+;; motion and to go to any moment of it. Nothing else starts by itself.
+
+(defn- find-tracks
+  [player motion-id]
+  (->> (mapcat val (:tracks player))
+       (filter #(= motion-id (dm/str (dm/get-in % [:motion :id]))))
+       (sort-by :index)))
+
+(defn- get-kind
+  [{:keys [motion]}]
+  (case (:trigger motion)
+    (:hover :press) :state
+    :loop           (if (some? (:marquee motion)) :marquee :loop)
+    (:trigger motion)))
+
+(defn- get-track-layer
+  "The node that the track moves. A loop has one for each of its tracks."
+  [player {:keys [motion] :as track}]
+  (let [kind   (get-kind track)
+        layers (get-layers player kind (get-track-target track))]
+    (if (contains? #{:loop :marquee} kind)
+      (d/seek #(= (:id motion) (dm/get-in (deref %) [:track :motion :id])) layers)
+      (first layers))))
+
+(defn- start-tracks
+  [player [{:keys [owner motion] :as track} :as tracks]]
+  (case (:trigger motion)
+    :hover  (update-owner player owner {:hover? true})
+    :press  (update-owner player owner {:press? true})
+    :appear (show player tracks)
+    :loop   (when-not (reduced-motion?)
+              (doseq [shape-id (map get-track-target tracks)]
+                (vswap! (:shown player) conj shape-id)
+                (refresh-loop player shape-id)))
+    ;; Each moment says how much of the scroll was done
+    :scroll nil))
+
+(defn- rect->js
+  [{:keys [left top width height]}]
+  #js {:x left :y top :width width :height height})
+
+(defn- format-layer
+  [player {:keys [motion index] :as track}]
+  (let [target (dm/get-in motion [:targets index])
+        layer  (get-track-layer player track)]
+    (when (some? layer)
+      ;; The loops and the scroll don't keep their steps, that never change
+      (let [current (merge {:steps (get-steps track) :from-center (:center @layer)}
+                           @layer)
+            values  (when-not (or (:split target) (:marquee motion))
+                      (:values (get-current current)))]
+        #js {:id     (dm/str (:shape target))
+             :layer  (dm/get-in player [:objects (:shape target) :name])
+             ;; The pieces of a text and a marquee don't have only one place
+             :values (some-> values (select-keys (keys ctsm/neutral-values)) (clj->js))
+             :rect   (rect->js (dom/get-bounding-rect (:node @layer)))}))))
+
+(defn- moves-something?
+  [tracks]
+  (or (some? (-> tracks first :motion :marquee))
+      (some get-look tracks)
+      (some (fn [track]
+              (some #(not= ctsm/neutral-values (dissoc % :at)) (get-steps track)))
+            tracks)))
+
+(defn- start-capture
+  "Show the owner of the motion and start it. Nothing if this board doesn't have
+  the motion."
+  [player motion-id]
+  (when-let [tracks (seq (find-tracks player motion-id))]
+    (let [{:keys [owner motion]} (first tracks)
+          node                   (dom/get-element (dm/str "shape-" owner))]
+      (some-> ^js node (.scrollIntoView #js {:block "center" :inline "center" :behavior "instant"}))
+      (start-tracks player tracks)
+      #js {:trigger  (d/name (:trigger motion))
+           :duration (ctsm/total-duration motion)
+           :moves    (boolean (moves-something? tracks))
+           :owner    (some-> node (dom/get-bounding-rect) (rect->js))
+           :board    (some-> @(:viewport player) (dom/get-bounding-rect) (rect->js))})))
+
+(defn- seek-capture
+  "Go to a moment, in milliseconds or in the part of the way for the scroll.
+  Returns where the layers are."
+  [player motion-id at]
+  (let [tracks (find-tracks player motion-id)]
+    (if (= :scroll (-> tracks first :motion :trigger))
+      (when-not (reduced-motion?)
+        (doseq [track tracks
+                layer (get-layers player :scroll (get-track-target track))]
+          (move-layer layer [[track (constantly at)]] 0)))
+      ;; Also the transitions of the looks, that are from the css. The scroll
+      ;; already has its layers where they go
+      (doseq [^js animation (array-seq (.getAnimations ^js globals/document))
+              :let          [node (some-> animation .-effect .-target)]
+              :when         (and (some? node)
+                                 (some? (.closest ^js node "[data-motion]"))
+                                 (not= "scroll" (dom/get-attribute node "data-motion")))]
+        (.pause animation)
+        (set! (.-currentTime animation) at)))
+    (into-array (keep #(format-layer player %) tracks))))
+
+(defn- use-capture
+  [player is-still]
+  (mf/with-effect [player is-still]
+    (when-let [capture (when-not is-still (get-capture))]
+      (obj/set! capture "start" #(start-capture player %))
+      (obj/set! capture "seek" #(seek-capture player %1 %2)))))
+
 (mf/defc player-provider*
   "Give a player to the layers of a viewport. The viewports that wait behind the
   current one have to be `still`. The ones that only show where another board goes
@@ -916,6 +1043,7 @@
     (use-taps player)
     (use-scroll player is-still size zoom)
     (use-screen player is-still is-settled size)
+    (use-capture player is-still)
 
     (mf/with-effect [player is-still]
       (when (and (some? player) is-still)

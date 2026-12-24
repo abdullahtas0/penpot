@@ -147,6 +147,7 @@
    [common-tests.types.path-data-test]
    [common-tests.types.plugins-test]
    [common-tests.types.shape-decode-encode-test]
+   [common-tests.types.shape-easing-test]
    [common-tests.types.shape-interactions-test]
    [common-tests.types.shape-layout-test]
    [common-tests.types.shape-motion-test]
@@ -303,6 +304,7 @@
    'common-tests.types.path-data-test
    'common-tests.types.plugins-test
    'common-tests.types.shape-decode-encode-test
+   'common-tests.types.shape-easing-test
    'common-tests.types.shape-interactions-test
    'common-tests.types.shape-layout-test
    'common-tests.types.shape-motion-test

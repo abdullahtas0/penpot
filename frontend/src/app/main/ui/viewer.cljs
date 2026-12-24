@@ -30,6 +30,7 @@
    [app.main.ui.hooks :as hooks]
    [app.main.ui.modal :refer [modal-container*]]
    [app.main.ui.viewer.comments :refer [comments-layer comments-sidebar*]]
+   [app.main.ui.viewer.device :as device]
    [app.main.ui.viewer.header :as header]
    [app.main.ui.viewer.inspect :as inspect]
    [app.main.ui.viewer.interactions :as interactions]
@@ -350,7 +351,7 @@
 (mf/defc viewer-wrapper
   {::mf/wrap-props false}
   [{:keys [wrapper-size orig-frame orig-viewport-ref smart-animate page file users current-viewport-ref
-           size frame interactions-mode overlays zoom section section-ref index]}]
+           size frame interactions-mode overlays zoom section section-ref index device]}]
 
   (mf/use-layout-effect (mf/deps) (fn [] rwv/release-viewer-viewport))
   (let [objects (:objects page)
@@ -382,13 +383,15 @@
                                :orig-frame origin
                                :drawn drawn}))]
     [:*
-     [:& viewer-pagination-and-sidebar
-      {:section section
-       :index index
-       :page page
-       :users users
-       :frame frame
-       :interactions-mode interactions-mode}]
+     ;; The screen of a device would cut the buttons
+     (when-not (or (some? device) (motion/capturing?))
+       [:& viewer-pagination-and-sidebar
+        {:section section
+         :index index
+         :page page
+         :users users
+         :frame frame
+         :interactions-mode interactions-mode}])
 
      [:div {:class (stl/css :viewer-wrapper)
             :style {:width (:width wrapper-size)
@@ -443,7 +446,7 @@
                             :zoom zoom}])]]))
 
 (mf/defc viewer-content*
-  [{:keys [data page-id share-id section index interactions-mode share]}]
+  [{:keys [data page-id share-id section index interactions-mode device-name share]}]
   (let [{:keys [file users project permissions]} data
         allowed (or
                  (= section :interactions)
@@ -457,6 +460,11 @@
                                (= (:who-inspect permissions) "all")))))
 
         local (mf/deref refs/viewer-local)
+
+        phone?     (device/use-phone (= section :interactions))
+        device     (mf/with-memo [device-name section phone?]
+                     (when-not phone?
+                       (dv/get-device {:device device-name :section (name section)})))
 
         nav-scroll (:nav-scroll local)
         orig-viewport-ref    (mf/use-ref nil)
@@ -479,15 +487,21 @@
               (vals)
               (filter cfh/text-shape?)))
 
-        zoom      (:zoom local)
         zoom-type (:zoom-type local)
 
         frames    (:frames page)
         frame     (get frames index)
 
+        ;; In a phone the board is always as wide as the screen
+        zoom      (if (and phone? (some? frame) (some? (:viewport-size local)))
+                    (/ (dm/get-in local [:viewport-size :width])
+                       (dm/get-in frame [:selrect :width]))
+                    (:zoom local))
+
         fullscreen?    (mf/deref header/fullscreen-ref)
-        chrome-hidden? (and (mf/deref header/chrome-hidden-ref)
-                            (not= section :inspect))
+        chrome-hidden? (or phone?
+                           (and (mf/deref header/chrome-hidden-ref)
+                                (not= section :inspect)))
         overlays       (mf/deref current-overlays-ref)
 
         ;; The transition that is playing and how far the last one went before
@@ -594,9 +608,13 @@
 
         set-up-new-size
         (mf/use-fn
+         (mf/deps device)
          (fn [_]
            (let [viewer-section (dom/get-element "viewer-section")
-                 size (dom/get-client-size viewer-section)]
+                 ;; The device is inside of the space that is measured
+                 size (dom/get-client-size (if (some? device)
+                                             (dom/get-parent viewer-section)
+                                             viewer-section))]
              (st/emit! (dv/set-viewport-size {:size size})))))
 
         on-wheel
@@ -669,6 +687,12 @@
        (.addEventListener js/window "resize" set-up-new-size)
        (fn []
          (.removeEventListener js/window "resize" set-up-new-size))))
+
+    (mf/with-effect [device]
+      (when (some? device)
+        (set-up-new-size nil)
+        (st/emit! dv/adapt-zoom-to-device)
+        #(st/emit! dv/reset-zoom)))
 
     (mf/use-effect
      (mf/deps nav-scroll)
@@ -799,10 +823,12 @@
               :inspect-layout (= section :inspect))
       :data-fullscreen fullscreen?
       :data-force-visible (:show-thumbnails local)
-      :data-chrome-hidden chrome-hidden?}
+      :data-chrome-hidden chrome-hidden?
+      :data-phone phone?}
 
 
-     [:div {:class (stl/css :viewer-content)}
+     [:div {:class (stl/css-case :viewer-content true
+                                 :with-device (some? device))}
 
 
       [:button {:on-click on-thumbnails-close
@@ -815,10 +841,25 @@
                              :index index
                              :thumbnail-data (:thumbnails file)}]
 
+      (when (some? device)
+        [:*
+         [:> device/device-frame* {:device device :zoom zoom}]
+         (when (and (some? frame) (not (motion/capturing?)))
+           [:& viewer-pagination-and-sidebar
+            {:section section
+             :index index
+             :page page
+             :users users
+             :frame frame
+             :interactions-mode interactions-mode}])])
+
       [:section#viewer-section {:ref viewer-section-ref
                                 :data-viewer-section true
                                 :class (stl/css-case :viewer-section true
+                                                     :device-screen (some? device)
                                                      :fullscreen fullscreen?)
+                                :style (when (some? device)
+                                         (device/get-screen-style device zoom))
                                 :on-click click-on-screen}
        (cond
          (empty? frames)
@@ -862,6 +903,7 @@
                :zoom zoom
                :section section
                :section-ref viewer-section-ref
+               :device device
                :index index}]]]))]]
 
      [:& header/header {:project project
@@ -872,6 +914,7 @@
                         :permissions permissions
                         :zoom zoom
                         :section section
+                        :device device
                         :shown-thumbnails (:show-thumbnails local)
                         :interactions-mode interactions-mode
                         :share share}]]))

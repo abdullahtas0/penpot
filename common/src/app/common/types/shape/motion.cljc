@@ -18,11 +18,10 @@
    [app.common.schema :as sm]
    [app.common.schema.generators :as sg]
    [app.common.types.color :as clr]
-   [app.common.types.shape.interactions :as ctsi]
+   [app.common.types.shape.easing :as ctse]
    [app.common.types.shape.shadow :as ctss]
    [app.common.types.token :as cto]
-   [app.common.uuid :as uuid]
-   [cuerdas.core :as str]))
+   [app.common.uuid :as uuid]))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; SCHEMA
@@ -133,14 +132,6 @@
 (def schema:time
   [::sm/int {:min 0 :max 60000}])
 
-(def schema:easing
-  "The name of a curve, or its four numbers."
-  [:or
-   [::sm/one-of ctsi/easing-types]
-   [:and {:gen/gen (sg/elements [[0.4 0 0.2 1] [0.34 1.56 0.64 1]])}
-    [:tuple ::sm/safe-number ::sm/safe-number ::sm/safe-number ::sm/safe-number]
-    [:fn cto/valid-cubic-bezier?]]])
-
 (def schema:tokens
   "The names of the tokens where the values come from. The motion always has the
   values too, to be played without them."
@@ -193,13 +184,19 @@
       (and (= :loop trigger)
            (= 1 (count targets)))))
 
+(defn- valid-easing?
+  "The scroll says where the layer is, so there is no time for a spring."
+  [{:keys [trigger easing]}]
+  (not (and (= :scroll trigger)
+            (ctse/spring? easing))))
+
 (def ^:private schema:motion-attrs
   [:map {:title "Motion"}
    [:id ::sm/uuid]
    [:trigger [::sm/one-of trigger-types]]
    [:duration schema:time]
    [:delay schema:time]
-   [:easing schema:easing]
+   [:easing ctse/schema:easing]
    [:tokens {:optional true} schema:tokens]
    [:origin [::sm/one-of origin-types]]
    [:stagger {:optional true} schema:time]
@@ -221,11 +218,15 @@
                                     (update :targets (partial mapv #(dissoc % :split)))
 
                                     (not (valid-marquee? motion))
-                                    (dissoc :marquee)))))}
+                                    (dissoc :marquee)
+
+                                    (not (valid-easing? motion))
+                                    (assoc :easing :linear)))))}
    schema:motion-attrs
    [:fn {:error/message "only a hover or a press can change the look"} valid-looks?]
    [:fn {:error/message "only what appears can divide a text"} valid-splits?]
-   [:fn {:error/message "a marquee is a loop with only one target"} valid-marquee?]])
+   [:fn {:error/message "a marquee is a loop with only one target"} valid-marquee?]
+   [:fn {:error/message "the scroll can't move a spring"} valid-easing?]])
 
 (def schema:motions
   [:vector {:max max-motions :gen/max 2} schema:motion])
@@ -289,6 +290,9 @@
            (nil? (dm/get-in motion [:tokens :easing])))
       (assoc :easing (default-easing trigger))
 
+      (and (= :scroll trigger) (ctse/spring? (:easing motion)))
+      (assoc :easing (default-easing trigger))
+
       (not= :appear trigger)
       (dissoc :amount :repeat)
 
@@ -315,12 +319,6 @@
 
                            (not= :appear trigger)
                            (dissoc :split))))))))
-
-(defn easing->css
-  [easing]
-  (if (keyword? easing)
-    (d/name easing)
-    (dm/str "cubic-bezier(" (str/join ", " easing) ")")))
 
 (defn detach-token
   "Forget the token of an attribute, that keeps its value."
@@ -430,6 +428,14 @@
    {:id :scale-in
     :trigger :appear
     :steps [{:at 0 :scale 0.9 :opacity 0}]}
+   {:id :pop-in
+    :trigger :appear
+    :steps [{:at 0 :scale 0.6 :opacity 0}]
+    :attrs {:duration 500 :easing (ctse/spring 0.3)}}
+   {:id :spring-up
+    :trigger :appear
+    :steps [{:at 0 :y 48 :opacity 0}]
+    :attrs {:duration 500 :easing (ctse/spring 0.2)}}
    {:id :split-words
     :trigger :appear
     :steps [{:at 0 :y 24 :opacity 0}]
@@ -461,6 +467,17 @@
     :marquee                      (= :frame (:type shape))
     (:split-words :split-letters) (= :text (:type shape))
     true))
+
+(def preset-ids
+  (mapv :id presets))
+
+(defn complete-motion
+  "The motion with the usual values for what it doesn't say, if its trigger is
+  one of the known ones."
+  [{:keys [trigger] :as motion}]
+  (if (contains? trigger-types trigger)
+    (merge (dissoc (default-motion trigger nil) :targets) motion)
+    motion))
 
 (defn preset-motion
   "The motion of a preset for a layer. The ones that are for the content move the
@@ -649,16 +666,31 @@
              {}
              neutral-values))
 
+(defn target-delay
+  "Milliseconds that the target in that position waits."
+  [motion index]
+  (+ (:delay motion)
+     (* index (get motion :stagger 0))))
+
+(defn total-duration
+  "The milliseconds until all the layers are still, or until they repeat."
+  [{:keys [duration easing targets] :as motion}]
+  (+ (target-delay motion (dec (count targets)))
+     (ctse/play-duration duration easing)))
+
 (defn sample
-  "The values of the steps for a progress between 0 and 1."
+  "The values of the steps for a progress, that is 0 at the start and 1 at the
+  end. The curves can go out of there: then the layer goes on with the way of the
+  nearest two steps, but it's never turned over nor more than opaque."
   [steps progress]
   (let [steps    (complete-steps steps)
-        progress (-> progress (max 0) (min 1))
         [a b]    (or (d/seek (fn [[_ b]] (<= progress (:at b)))
                              (partition 2 1 steps))
                      (take-last 2 steps))]
-    (interpolate a b (/ (- progress (:at a))
-                        (- (:at b) (:at a))))))
+    (-> (interpolate a b (/ (- progress (:at a))
+                            (- (:at b) (:at a))))
+        (update :scale max 0)
+        (update :opacity #(-> % (max 0) (min 1))))))
 
 (def ^:private max-copies 8)
 
@@ -721,9 +753,3 @@
             " rotate(" rotate "deg)"
             " scale(" scale ")"
             " translate(" (- cx) "px, " (- cy) "px)")))
-
-(defn target-delay
-  "Milliseconds that the target in that position waits."
-  [motion index]
-  (+ (:delay motion)
-     (* index (get motion :stagger 0))))

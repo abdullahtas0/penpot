@@ -8,6 +8,7 @@
   (:require
    [app.common.math :as mth]
    [app.common.schema :as sm]
+   [app.common.types.shape.easing :as ctse]
    [app.common.types.shape.motion :as ctsm]
    [app.common.uuid :as uuid]
    [clojure.test :as t]))
@@ -341,8 +342,8 @@
     (t/is (= [0.4 0 0.2 1] (:easing motion)))
     (t/is (= {:duration "time.fast" :easing "curve.out"} (:tokens motion)))
     (t/is (ctsm/valid-motions? [motion]))
-    (t/is (= "cubic-bezier(0.4, 0, 0.2, 1)" (ctsm/easing->css (:easing motion))))
-    (t/is (= "ease-out" (ctsm/easing->css :ease-out)))
+    (t/is (= "cubic-bezier(0.4, 0, 0.2, 1)" (ctse/easing->css (:easing motion))))
+    (t/is (= "ease-out" (ctse/easing->css :ease-out)))
     (t/is (= ["time.fast" "curve.out"] (ctsm/token-names [motion motion])))
     ;; A value set by hand forgets its token
     (t/is (= {:easing "curve.out"} (:tokens (ctsm/set-value motion :duration 300))))
@@ -370,3 +371,48 @@
     (t/is (ctsm/valid-motions? [(assoc motion :easing [0.34 1.56 0.64 1])]))
     (t/is (not (ctsm/valid-motions? [(assoc motion :easing [1.34 1.56 0.64 1])])))
     (t/is (not (ctsm/valid-motions? [(assoc motion :easing [0.34 1.56 0.64])])))))
+
+;; --- Springs
+
+(t/deftest a-curve-that-goes-past-the-end-moves-the-layer-past-it
+  (let [steps [{:at 0 :y 24 :scale 0.1 :opacity 0}]]
+    (t/is (mth/close? -0.96 (:y (ctsm/sample steps 1.04))))
+    (t/is (mth/close? 1.036 (:scale (ctsm/sample steps 1.04))))
+    (t/is (mth/close? 26.4 (:y (ctsm/sample steps -0.1))))))
+
+(t/deftest a-curve-that-goes-past-the-end-uses-the-last-two-steps
+  (let [steps [{:at 0 :x 0} {:at 0.5 :x 20} {:at 1 :x 0}]]
+    (t/is (mth/close? 0.636 (:x (ctsm/sample steps 0.9841))))
+    (t/is (mth/close? -1.572 (:x (ctsm/sample steps 1.0393))))))
+
+(t/deftest a-layer-is-never-turned-over-nor-more-than-opaque
+  (let [steps [{:at 0 :opacity 0} {:at 1 :scale 0}]]
+    (t/is (== 0 (:scale (ctsm/sample steps 1.1))))
+    (t/is (== 1 (:opacity (ctsm/sample steps 1.1))))
+    (t/is (== 0 (:opacity (ctsm/sample steps -0.1))))))
+
+(t/deftest a-motion-can-have-a-spring
+  (let [motions [(assoc (ctsm/default-motion :hover card) :easing (ctse/spring 0.3))]]
+    (t/is (ctsm/valid-motions? motions))
+    (t/is (= motions (decode (sm/encode ctsm/schema:motions motions (sm/json-transformer)))))))
+
+(t/deftest the-scroll-has-no-springs
+  (let [motion (assoc (ctsm/default-motion :hover card) :easing (ctse/spring 0.3))]
+    (t/is (not (ctsm/valid-motions? [(assoc motion :trigger :scroll)])))
+    (t/is (= :linear (:easing (ctsm/set-trigger motion :scroll))))
+    (t/is (= (ctse/spring 0.3) (:easing (ctsm/set-trigger motion :appear))))))
+
+(t/deftest a-curve-token-takes-the-place-of-a-spring
+  (let [motion (assoc (ctsm/default-motion :hover card) :easing (ctse/spring 0.3))]
+    (t/is (= [0.4 0 0.2 1]
+             (:easing (ctsm/set-token motion :easing {:name "curve" :resolved-value [0.4 0 0.2 1]}))))
+    (t/is (= (ctse/spring 0.3)
+             (:easing (ctsm/set-token motion :duration {:name "time" :resolved-value 300}))))))
+
+(t/deftest the-duration-of-a-motion-has-its-delays-and-the-rest-of-the-spring
+  (let [target {:shape (uuid/next) :steps [{:at 1 :y 8}]}
+        motion {:trigger :hover :duration 500 :delay 100 :stagger 40
+                :easing :linear :targets [target target target]}]
+    (t/is (= 680 (ctsm/total-duration motion)))
+    (t/is (= 600 (ctsm/total-duration (-> (dissoc motion :stagger)))))
+    (t/is (< 680 (ctsm/total-duration (assoc motion :easing (ctse/spring 0.3)))))))
