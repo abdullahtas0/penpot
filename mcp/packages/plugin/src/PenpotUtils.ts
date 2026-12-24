@@ -4,14 +4,26 @@ import type {
     Fill,
     FlexLayout,
     GridLayout,
-    MotionExportOptions,
-    MotionSpec,
     Page,
     Rectangle,
     Shape,
     Text,
     VariantContainer,
 } from "@penpot/plugin-types";
+
+/**
+ * The methods of the motions, that are newer than the released version of the plugin types.
+ */
+interface ShapeWithMotions {
+    getMotionSpec(): object | null;
+    exportMotion(options: MotionExportOptions): Promise<{ image: Uint8Array }>;
+}
+
+interface MotionExportOptions {
+    motionId?: string;
+    moments?: number[];
+    reducedMotion?: boolean;
+}
 
 export class PenpotUtils {
     /**
@@ -490,11 +502,11 @@ export class PenpotUtils {
      * @param shape - The shape, usually a whole board
      * @returns What `shape.getMotionSpec` returns
      */
-    public static getMotionSpec(shape: Shape | null): MotionSpec | null {
+    public static getMotionSpec(shape: Shape | null): object | null {
         if (!shape) {
             throw new Error("The shape was not found");
         }
-        return shape.getMotionSpec();
+        return (shape as Shape & ShapeWithMotions).getMotionSpec();
     }
 
     /**
@@ -508,7 +520,7 @@ export class PenpotUtils {
         if (!shape) {
             throw new Error("The shape was not found");
         }
-        const { image, ...rest } = await shape.exportMotion(options);
+        const { image, ...rest } = await (shape as Shape & ShapeWithMotions).exportMotion(options);
         // the arguments of a function are limited, so the bytes go in chunks
         let binary = "";
         for (let i = 0; i < image.length; i += 0x8000) {
