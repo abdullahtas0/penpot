@@ -129,8 +129,8 @@
   [uri]
   (let [origin (.-origin (js/URL. (str uri)))]
     (str "globalThis.penpotMotionCapture = {};"
-         "Object.defineProperty(globalThis, 'penpotTrustedOrigins', "
-         "{value: btoa(" (js/JSON.stringify origin) "), writable: false});")))
+         "Object.defineProperty(globalThis, 'penpotPublicURI', "
+         "{value: " (js/JSON.stringify origin) ", writable: false});")))
 
 (def ^:private start-script
   (js* "(id) => {
