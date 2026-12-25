@@ -18,6 +18,7 @@
    [app.common.render-wasm.helpers :as h]
    [app.common.render-wasm.serialize-shape :as serialize-shape]
    [app.common.render-wasm.wasm :as wasm]
+   [app.common.types.shape.layout :as ctl]
    [app.wasm.text :as text]))
 
 (defn set-shape!
@@ -36,6 +37,17 @@
     (when (= type :text)
       (text/set-shape-text! (:content prepared)))))
 
+(defn- paint-order
+  "The layouts are not sent, because every shape already has its place, but the
+  renderer needs them to know which child is painted over the others. So the
+  children are given in the order that the workspace paints them."
+  [objects {:keys [shapes] :as shape}]
+  (if (and (ctl/any-layout? shape) (next shapes))
+    (assoc shape :shapes (->> (ctl/sort-layout-children-z-index (keep #(get objects %) shapes)
+                                                                (ctl/reverse? shape))
+                              (mapv :id)))
+    shape))
+
 (defn serialize-scene!
   "Loads every shape of an `objects` map into the WASM design state. Resets the
   shapes pool first so repeated exports don't accumulate into the shared
@@ -43,4 +55,4 @@
   is resolved at render time."
   [objects]
   (h/call wasm/internal-module "_init_shapes_pool" (count objects))
-  (run! set-shape! (vals objects)))
+  (run! #(set-shape! (paint-order objects %)) (vals objects)))
