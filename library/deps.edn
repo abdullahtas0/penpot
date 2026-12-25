@@ -8,7 +8,10 @@
   }
 
  :aliases
- {:outdated
+ {:offline
+  {:extra-paths ["offline"]}
+
+  :outdated
   {:extra-deps {com.github.liquidz/antq {:mvn/version "2.11.1276"}}
    :main-opts ["-m" "antq.core"]}
 

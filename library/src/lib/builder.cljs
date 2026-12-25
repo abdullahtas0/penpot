@@ -294,7 +294,9 @@
 
 (def ^:private schema:context-options
   [:map {:title "ContextOptions"}
-   [:referer {:optional true} ::sm/text]])
+   [:referer {:optional true} ::sm/text]
+   ;; With false the layers keep the names that they are given, repeated or not
+   [:unique-names {:optional true} :boolean]])
 
 (def ^:private decode-context-options
   (sm/decoder schema:context-options sm/json-transformer))
@@ -308,4 +310,7 @@
 
     (specify! api
       cljs.core/IDeref
-      (-deref [_] @state))))
+      (-deref [_] @state)
+
+      cljs.core/IReset
+      (-reset! [_ value] (reset! state value)))))

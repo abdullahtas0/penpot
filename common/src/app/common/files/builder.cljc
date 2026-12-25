@@ -103,8 +103,10 @@
                      (str/capital (d/name type)))))
 
     :always
-    (-> (update :name cpn/clean-path)
-        (update :name unique-name state))))
+    (update :name cpn/clean-path)
+
+    (not (false? (dm/get-in state [:options :unique-names])))
+    (update :name unique-name state)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; SCHEMAS

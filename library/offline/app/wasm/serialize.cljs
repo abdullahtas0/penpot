@@ -1,0 +1,1 @@
+../../../../exporter/src/app/wasm/serialize.cljs

@@ -61,9 +61,9 @@
   shared `wasm/internal-module` so the portable serialization leaves work.
   Idempotent-ish: callers should hold the returned module."
   ([] (init! default-viewport-width default-viewport-height))
-  ([width height]
-   (let [dir       artifact-dir
-         js-path   (path/resolve dir "render-wasm.js")
+  ([width height] (init! width height artifact-dir))
+  ([width height dir]
+   (let [js-path   (path/resolve dir "render-wasm.js")
          wasm-path (path/resolve dir "render-wasm.wasm")
          wasm-bytes (fs/readFileSync wasm-path)]
      (l/info :hint "loading render-wasm (headless)" :js js-path)

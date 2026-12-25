@@ -6,7 +6,47 @@
  :cache-dir #shadow/env ["CACHE" :default ".shadow-cljs"]
 
  :builds
- {:library
+ {;; The builder plus the headless renderer, for drawing without a server
+  :offline
+  {:target :esm
+   :runtime :node
+   :output-dir "target/offline"
+   :devtools {:enabled false}
+
+   :modules
+   {:penpot
+    {:exports {BuilderError lib.builder/BuilderError
+               createBuildContext lib.builder/create-build-context
+               exportAsBytes lib.export/export-bytes
+               initRenderer lib.offline/init
+               render lib.offline/render
+               measureText lib.offline/measure-text
+               shapeTree lib.offline/shape-tree
+               motions lib.offline/motions
+               layoutTexts lib.offline/layout-texts
+               fontInfo lib.offline/font-info}}}
+
+   :js-options
+   {:keep-as-import #{"node:fs" "node:path"}
+    :entry-keys ["module" "browser" "main"]
+    :export-conditions ["module" "import", "browser" "require" "default"]}
+
+   :compiler-options
+   {:output-feature-set :es2020
+    :output-wrapper false
+    :warnings {:fn-deprecated false}}
+
+   :release
+   {:closure-defines {app.common.data.macros/lazy-delay? true}
+    :compiler-options
+    {:fn-invoke-direct true
+     :optimizations :simple
+     :pretty-print false
+     :source-map false
+     :elide-asserts true
+     :anon-fn-naming-policy :off}}}
+
+  :library
   {:target :esm
    :runtime :custom
    :output-dir "target/library"
