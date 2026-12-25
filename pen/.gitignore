@@ -1,0 +1,4 @@
+node_modules/
+engine/*.js
+engine/*.wasm
+engine/fonts/
