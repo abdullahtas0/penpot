@@ -202,8 +202,9 @@
 (def ^:private schema:svg-scalar
   "A scalar svg attr value: trimmed strings or numbers/booleans
   straight from programmatic svg data."
-  [:or {:gen/gen schema:svg-scalar-gen}
-   :string ::sm/number :boolean])
+  (sm/schema
+   [:or {:gen/gen schema:svg-scalar-gen}
+    :string ::sm/number :boolean]))
 
 (def schema:svg-attrs
   "Closed `:svg-attrs`: every key birth can store, derived from
@@ -213,13 +214,14 @@
   programmatic svg data), except `:style`, which birth parses into a
   map. `:tag` stays a keyword: switching it to string would touch ~22
   comparison sites and 7 tag sets for zero behavior gain."
-  (into [:map {:title "SvgAttrs" :closed true}]
-        (map (fn [k]
-               [k {:optional true}
-                (if (= k :style)
-                  [:map-of :keyword schema:svg-scalar]
-                  schema:svg-scalar)]))
-        csvg/svg-stored-attr-keys))
+  (sm/schema
+   (into [:map {:title "SvgAttrs" :closed true}]
+         (map (fn [k]
+                [k {:optional true}
+                 (if (= k :style)
+                   [:map-of :keyword schema:svg-scalar]
+                   schema:svg-scalar)]))
+         csvg/svg-stored-attr-keys)))
 
 (def ^:private schema:svg-shallow-node-gen
   "Bounded generator for the svg node schemas below: one shallow node.
@@ -236,15 +238,16 @@
   "A `:svg-defs` node: keyword tag, whitelisted attrs, recursive content
   that may interleave text. Closed: birth and migration normalize def
   nodes to exactly these keys, and turn string tags into keywords."
-  [:schema {:registry
-            {::svg-def-node
-             [:map {:closed true
-                    :gen/gen schema:svg-shallow-node-gen}
-              [:tag :keyword]
-              [:attrs schema:svg-attrs]
-              [:content {:optional true}
-               [:vector [:or :string [:ref ::svg-def-node]]]]]}}
-   [:ref ::svg-def-node]])
+  (sm/schema
+   [:schema {:registry
+             {::svg-def-node
+              [:map {:closed true
+                     :gen/gen schema:svg-shallow-node-gen}
+               [:tag :keyword]
+               [:attrs schema:svg-attrs]
+               [:content {:optional true}
+                [:vector [:or :string [:ref ::svg-def-node]]]]]}}
+    [:ref ::svg-def-node]]))
 
 (def schema:svg-content-node
   "An svg-raw `:content` tree node: keyword tag, spelling-only
@@ -260,102 +263,103 @@
    [:ref ::svg-content-node]])
 
 (def schema:shape-generic-attrs
-  [:map {:title "ShapeGenericAttrs"
-         ;; Generated shapes must not carry svg provenance: the closed
-         ;; svg schemas above would fill them with random attrs.
-         :gen/fmap (fn [m] (dissoc m :svg-attrs :svg-defs))}
-   [:page-id {:optional true} ::sm/uuid]
-   [:component-id {:optional true}  ::sm/uuid]
-   [:component-file {:optional true} ::sm/uuid]
-   [:component-root {:optional true} :boolean]
-   [:main-instance {:optional true} :boolean]
-   [:remote-synced {:optional true} :boolean]
-   [:shape-ref {:optional true} ::sm/uuid]
-   [:touched {:optional true} [:maybe [:set :keyword]]]
-   [:blocked {:optional true} :boolean]
-   [:collapsed {:optional true} :boolean]
-   [:locked {:optional true} :boolean]
-   [:hidden {:optional true} :boolean]
-   [:masked-group {:optional true} :boolean]
-   [:fills {:optional true} schema:fills]
-   [:proportion {:optional true} ::sm/safe-number]
-   [:proportion-lock {:optional true} :boolean]
-   [:constraints-h {:optional true}
-    [::sm/one-of horizontal-constraint-types]]
-   [:constraints-v {:optional true}
-    [::sm/one-of vertical-constraint-types]]
-   [:fixed-scroll {:optional true} :boolean]
-   [:r1 {:optional true} ::sm/non-negative-safe-number]
-   [:r2 {:optional true} ::sm/non-negative-safe-number]
-   [:r3 {:optional true} ::sm/non-negative-safe-number]
-   [:r4 {:optional true} ::sm/non-negative-safe-number]
-   [:opacity {:optional true} ::sm/safe-number]
-   [:grids {:optional true}
-    [:vector {:gen/max 2} ctg/schema:grid]]
-   [:exports {:optional true}
-    [:vector {:gen/max 2} ctse/schema:export]]
-   [:strokes {:optional true}
-    [:vector {:gen/max 2} schema:stroke]]
-   [:blend-mode {:optional true}
-    [::sm/one-of blend-modes]]
-   [:interactions {:optional true}
-    [:vector {:gen/max 2} ctsi/schema:interaction]]
-   [:motions {:optional true} ctsm/schema:motions]
-   [:shadow {:optional true}
-    [:vector {:gen/max 1} ctss/schema:shadow]]
-   [:blur {:optional true} ctsb/schema:blur]
-   [:background-blur {:optional true} ctsbb/schema:background-blur]
-   [:grow-type {:optional true}
-    [::sm/one-of grow-types]]
-   [:applied-tokens {:optional true} cto/schema:applied-tokens]
-   [:plugin-data {:optional true} ctpg/schema:plugin-data]
+  (sm/schema
+   [:map {:title "ShapeGenericAttrs"
+          ;; Generated shapes must not carry svg provenance: the closed
+          ;; svg schemas above would fill them with random attrs.
+          :gen/fmap (fn [m] (dissoc m :svg-attrs :svg-defs))}
+    [:page-id {:optional true} ::sm/uuid]
+    [:component-id {:optional true}  ::sm/uuid]
+    [:component-file {:optional true} ::sm/uuid]
+    [:component-root {:optional true} :boolean]
+    [:main-instance {:optional true} :boolean]
+    [:remote-synced {:optional true} :boolean]
+    [:shape-ref {:optional true} ::sm/uuid]
+    [:touched {:optional true} [:maybe [:set :keyword]]]
+    [:blocked {:optional true} :boolean]
+    [:collapsed {:optional true} :boolean]
+    [:locked {:optional true} :boolean]
+    [:hidden {:optional true} :boolean]
+    [:masked-group {:optional true} :boolean]
+    [:fills {:optional true} schema:fills]
+    [:proportion {:optional true} ::sm/safe-number]
+    [:proportion-lock {:optional true} :boolean]
+    [:constraints-h {:optional true}
+     [::sm/one-of horizontal-constraint-types]]
+    [:constraints-v {:optional true}
+     [::sm/one-of vertical-constraint-types]]
+    [:fixed-scroll {:optional true} :boolean]
+    [:r1 {:optional true} ::sm/non-negative-safe-number]
+    [:r2 {:optional true} ::sm/non-negative-safe-number]
+    [:r3 {:optional true} ::sm/non-negative-safe-number]
+    [:r4 {:optional true} ::sm/non-negative-safe-number]
+    [:opacity {:optional true} ::sm/safe-number]
+    [:grids {:optional true}
+     [:vector {:gen/max 2} ctg/schema:grid]]
+    [:exports {:optional true}
+     [:vector {:gen/max 2} ctse/schema:export]]
+    [:strokes {:optional true}
+     [:vector {:gen/max 2} schema:stroke]]
+    [:blend-mode {:optional true}
+     [::sm/one-of blend-modes]]
+    [:interactions {:optional true}
+     [:vector {:gen/max 2} ctsi/schema:interaction]]
+    [:motions {:optional true} ctsm/schema:motions]
+    [:shadow {:optional true}
+     [:vector {:gen/max 1} ctss/schema:shadow]]
+    [:blur {:optional true} ctsb/schema:blur]
+    [:background-blur {:optional true} ctsbb/schema:background-blur]
+    [:grow-type {:optional true}
+     [::sm/one-of grow-types]]
+    [:applied-tokens {:optional true} cto/schema:applied-tokens]
+    [:plugin-data {:optional true} ctpg/schema:plugin-data]
 
-   ;; `rotation`, `flip-x` and `flip-y` are fields of the `Shape` record (see
-   ;; `cr/defrecord Shape` above) and this schema did not declare them.
-   ;; `rotation` was already named in `allowed-shape-attrs` here and in
-   ;; `app.common.types.shape.attrs/editable-attrs`, so the omission was in this
-   ;; schema and not in the model. Anything reading the model from the schema
-   ;; rather than from a live shape missed all three: the graph projection
-   ;; derives one column per entry (`app.graph.schema.projection`), so shape
-   ;; nodes carried no rotation at all, and a consumer cannot place a shape
-   ;; without it.
-   ;;
-   ;; Nilable, because `app.common.record/defrecord` cannot remove a base
-   ;; field: its `without` assocs nil and its `containsKey` answers true
-   ;; whatever the field holds, so nil is how a record field says "unset".
-   ;; `flip-x` and `flip-y` are nil on every shape `setup-shape` builds, since
-   ;; `make-minimal-shape` gives them no default.
-   ;;
-   ;; Optional as well, unlike the geometry group below, because this schema
-   ;; has a second job: `check-shape-generic-attrs` validates partial update
-   ;; payloads with it, such as the `{:blocked true}` that
-   ;; `app.main.data.workspace/update-shape` passes. A required key here would
-   ;; reject every such payload.
-   [:rotation {:optional true} [:maybe ::sm/safe-number]]
-   [:flip-x {:optional true} [:maybe :boolean]]
-   [:flip-y {:optional true} [:maybe :boolean]]
+    ;; `rotation`, `flip-x` and `flip-y` are fields of the `Shape` record (see
+    ;; `cr/defrecord Shape` above) and this schema did not declare them.
+    ;; `rotation` was already named in `allowed-shape-attrs` here and in
+    ;; `app.common.types.shape.attrs/editable-attrs`, so the omission was in this
+    ;; schema and not in the model. Anything reading the model from the schema
+    ;; rather than from a live shape missed all three: the graph projection
+    ;; derives one column per entry (`app.graph.schema.projection`), so shape
+    ;; nodes carried no rotation at all, and a consumer cannot place a shape
+    ;; without it.
+    ;;
+    ;; Nilable, because `app.common.record/defrecord` cannot remove a base
+    ;; field: its `without` assocs nil and its `containsKey` answers true
+    ;; whatever the field holds, so nil is how a record field says "unset".
+    ;; `flip-x` and `flip-y` are nil on every shape `setup-shape` builds, since
+    ;; `make-minimal-shape` gives them no default.
+    ;;
+    ;; Optional as well, unlike the geometry group below, because this schema
+    ;; has a second job: `check-shape-generic-attrs` validates partial update
+    ;; payloads with it, such as the `{:blocked true}` that
+    ;; `app.main.data.workspace/update-shape` passes. A required key here would
+    ;; reject every such payload.
+    [:rotation {:optional true} [:maybe ::sm/safe-number]]
+    [:flip-x {:optional true} [:maybe :boolean]]
+    [:flip-y {:optional true} [:maybe :boolean]]
 
-   ;; Carried on circles, rects and texts too, not only on frames, so it
-   ;; belongs here rather than in `schema:frame-attrs`. Not nilable: the key
-   ;; lives outside the record, `app.common.logic.shapes` dissocs it to unset
-   ;; it, and `setup-shape` drops it when a caller passes nil.
-   [:hide-in-viewer {:optional true} :boolean]
+    ;; Carried on circles, rects and texts too, not only on frames, so it
+    ;; belongs here rather than in `schema:frame-attrs`. Not nilable: the key
+    ;; lives outside the record, `app.common.logic.shapes` dissocs it to unset
+    ;; it, and `setup-shape` drops it when a caller passes nil.
+    [:hide-in-viewer {:optional true} :boolean]
 
-   ;; The SVG provenance an import leaves on a shape. `:svg-attrs` is
-   ;; closed over the whitelist in stored spelling (see
-   ;; `schema:svg-attrs`): legacy files hold `svg-transform` as a plain
-   ;; `{:a … :f}` map rather than a `::gmt/matrix` record, and
-   ;; `svg-viewbox` as either a `::grc/rect` record or a plain map, so a
-   ;; tighter schema on those two would reject files that are otherwise
-   ;; valid. The graph *column* types are tightened separately, where a
-   ;; wrong guess costs a column rather than a rejected file
-   ;; (`app.graph.schema.contract/type-overrides`). Outer `:svg-defs`
-   ;; keys are id strings at birth and keywords after JSON decode, so
-   ;; both are accepted; node tags decode back to keywords.
-   [:svg-attrs {:optional true} schema:svg-attrs]
-   [:svg-defs {:optional true} [:map-of [:or :string :keyword] schema:svg-def-node]]
-   [:svg-transform {:optional true} :map]
-   [:svg-viewbox {:optional true} :map]])
+    ;; The SVG provenance an import leaves on a shape. `:svg-attrs` is
+    ;; closed over the whitelist in stored spelling (see
+    ;; `schema:svg-attrs`): legacy files hold `svg-transform` as a plain
+    ;; `{:a … :f}` map rather than a `::gmt/matrix` record, and
+    ;; `svg-viewbox` as either a `::grc/rect` record or a plain map, so a
+    ;; tighter schema on those two would reject files that are otherwise
+    ;; valid. The graph *column* types are tightened separately, where a
+    ;; wrong guess costs a column rather than a rejected file
+    ;; (`app.graph.schema.contract/type-overrides`). Outer `:svg-defs`
+    ;; keys are id strings at birth and keywords after JSON decode, so
+    ;; both are accepted; node tags decode back to keywords.
+    [:svg-attrs {:optional true} schema:svg-attrs]
+    [:svg-defs {:optional true} [:map-of [:or :string :keyword] schema:svg-def-node]]
+    [:svg-transform {:optional true} :map]
+    [:svg-viewbox {:optional true} :map]]))
 
 (def schema:group-attrs
   [:map {:title "GroupAttrs"}
@@ -483,84 +487,85 @@
        (sg/fmap create-shape)))
 
 (def schema:shape-attrs
-  [:multi {:dispatch :type
-           :decode/json (fn [shape]
-                          (update shape :type keyword))
-           :title "Shape"}
-   [:group
-    [:merge {:title "GroupShape"}
-     ctsl/schema:layout-child-attrs
-     schema:group-attrs
-     schema:shape-generic-attrs
-     schema:shape-geom-attrs
-     schema:shape-base-attrs]]
+  (sm/schema
+   [:multi {:dispatch :type
+            :decode/json (fn [shape]
+                           (update shape :type keyword))
+            :title "Shape"}
+    [:group
+     [:merge {:title "GroupShape"}
+      ctsl/schema:layout-child-attrs
+      schema:group-attrs
+      schema:shape-generic-attrs
+      schema:shape-geom-attrs
+      schema:shape-base-attrs]]
 
-   [:frame
-    [:merge {:title "FrameShape"}
-     ctsl/schema:layout-child-attrs
-     ctsl/schema:layout-attrs
-     schema:frame-attrs
-     schema:shape-generic-attrs
-     schema:shape-geom-attrs
-     schema:shape-base-attrs
-     ctv/schema:variant-shape
-     ctv/schema:variant-container]]
+    [:frame
+     [:merge {:title "FrameShape"}
+      ctsl/schema:layout-child-attrs
+      ctsl/schema:layout-attrs
+      schema:frame-attrs
+      schema:shape-generic-attrs
+      schema:shape-geom-attrs
+      schema:shape-base-attrs
+      ctv/schema:variant-shape
+      ctv/schema:variant-container]]
 
-   [:bool
-    [:merge {:title "BoolShape"}
-     ctsl/schema:layout-child-attrs
-     schema:bool-attrs
-     schema:shape-generic-attrs
-     schema:nilable-geom-attrs
-     schema:shape-base-attrs]]
+    [:bool
+     [:merge {:title "BoolShape"}
+      ctsl/schema:layout-child-attrs
+      schema:bool-attrs
+      schema:shape-generic-attrs
+      schema:nilable-geom-attrs
+      schema:shape-base-attrs]]
 
-   [:rect
-    [:merge {:title "RectShape"}
-     ctsl/schema:layout-child-attrs
-     schema:rect-attrs
-     schema:shape-generic-attrs
-     schema:shape-geom-attrs
-     schema:shape-base-attrs]]
+    [:rect
+     [:merge {:title "RectShape"}
+      ctsl/schema:layout-child-attrs
+      schema:rect-attrs
+      schema:shape-generic-attrs
+      schema:shape-geom-attrs
+      schema:shape-base-attrs]]
 
-   [:circle
-    [:merge {:title "CircleShape"}
-     ctsl/schema:layout-child-attrs
-     schema:circle-attrs
-     schema:shape-generic-attrs
-     schema:shape-geom-attrs
-     schema:shape-base-attrs]]
+    [:circle
+     [:merge {:title "CircleShape"}
+      ctsl/schema:layout-child-attrs
+      schema:circle-attrs
+      schema:shape-generic-attrs
+      schema:shape-geom-attrs
+      schema:shape-base-attrs]]
 
-   [:image
-    [:merge {:title "ImageShape"}
-     ctsl/schema:layout-child-attrs
-     schema:image-attrs
-     schema:shape-generic-attrs
-     schema:shape-geom-attrs
-     schema:shape-base-attrs]]
+    [:image
+     [:merge {:title "ImageShape"}
+      ctsl/schema:layout-child-attrs
+      schema:image-attrs
+      schema:shape-generic-attrs
+      schema:shape-geom-attrs
+      schema:shape-base-attrs]]
 
-   [:svg-raw
-    [:merge {:title "SvgRawShape"}
-     ctsl/schema:layout-child-attrs
-     schema:svg-raw-attrs
-     schema:shape-generic-attrs
-     schema:shape-geom-attrs
-     schema:shape-base-attrs]]
+    [:svg-raw
+     [:merge {:title "SvgRawShape"}
+      ctsl/schema:layout-child-attrs
+      schema:svg-raw-attrs
+      schema:shape-generic-attrs
+      schema:shape-geom-attrs
+      schema:shape-base-attrs]]
 
-   [:path
-    [:merge {:title "PathShape"}
-     ctsl/schema:layout-child-attrs
-     schema:path-attrs
-     schema:shape-generic-attrs
-     schema:nilable-geom-attrs
-     schema:shape-base-attrs]]
+    [:path
+     [:merge {:title "PathShape"}
+      ctsl/schema:layout-child-attrs
+      schema:path-attrs
+      schema:shape-generic-attrs
+      schema:nilable-geom-attrs
+      schema:shape-base-attrs]]
 
-   [:text
-    [:merge {:title "TextShape"}
-     ctsl/schema:layout-child-attrs
-     schema:text-attrs
-     schema:shape-generic-attrs
-     schema:shape-geom-attrs
-     schema:shape-base-attrs]]])
+    [:text
+     [:merge {:title "TextShape"}
+      ctsl/schema:layout-child-attrs
+      schema:text-attrs
+      schema:shape-generic-attrs
+      schema:shape-geom-attrs
+      schema:shape-base-attrs]]]))
 
 (def schema:shape
   [:and {:title "Shape"
