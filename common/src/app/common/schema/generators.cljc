@@ -6,7 +6,7 @@
 
 (ns app.common.schema.generators
   (:refer-clojure :exclude [set subseq uuid filter map let boolean vector keyword int double not-empty])
-  #?(:cljs (:require-macros [app.common.schema.generators]))
+  #?(:cljs (:require-macros [app.common.schema.generators :refer [defgen]]))
   (:require
    [app.common.math :as mth]
    [app.common.schema.registry :as sr]
@@ -17,38 +17,53 @@
    [cuerdas.core :as str]
    [malli.generator :as mg]))
 
+;; Schemas build their generators when they load, and those stay on the heap for
+;; the whole process: hundreds of megabytes that only the tests use. A build or
+;; a server turns them off with this flag.
+#?(:clj  (def enabled? (not= "false" (System/getProperty "penpot.schema.generators")))
+   :cljs (goog-define ^boolean enabled? true))
+
 (defmacro let
   [& params]
-  `(tg/let ~@params))
+  `(when enabled? (tg/let ~@params)))
 
-(defn sample
+(defmacro defgen
+  "Like `defn`, but the function gives nil when the generators are disabled."
+  [name & decl]
+  (c/let [[doc decl] (if (string? (first decl)) [(first decl) (rest decl)] ["" decl])
+          arities    (if (c/vector? (first decl)) (list decl) decl)]
+    `(defn ~name ~doc
+       ~@(for [[args & body] arities]
+           `(~args (when enabled? ~@body))))))
+
+(defgen sample
   ([g]
    (mg/sample g {:registry sr/default-registry}))
   ([g opts]
    (mg/sample g (assoc opts :registry sr/default-registry))))
 
-(defn generate
+(defgen generate
   ([g]
    (mg/generate g {:registry sr/default-registry}))
   ([g opts]
    (mg/generate g (assoc opts :registry sr/default-registry))))
 
-(defn generator
+(defgen generator
   ([s]
    (mg/generator s {:registry sr/default-registry}))
   ([s opts]
    (mg/generator s (assoc opts :registry sr/default-registry))))
 
-(defn small-double
+(defgen small-double
   [& {:keys [min max] :or {min -100 max 100}}]
   (->> (tg/double* {:min min, :max max, :infinite? false, :NaN? false})
        (tg/fmap #(mth/precision % 2))))
 
-(defn small-int
+(defgen small-int
   [& {:keys [min max] :or {min -100 max 100}}]
   (tg/large-integer* {:min min, :max max}))
 
-(defn word-string
+(defgen word-string
   []
   (as-> tg/string-ascii $$
     (tg/resize 10 $$)
@@ -56,12 +71,12 @@
     (tg/such-that (fn [v] (>= (count v) 4)) $$ 100)
     (tg/fmap str/lower $$)))
 
-(defn word-keyword
+(defgen word-keyword
   []
   (->> (word-string)
        (tg/fmap c/keyword)))
 
-(defn email
+(defgen email
   []
   (->> (word-string)
        (tg/such-that (fn [v] (>= (count v) 4)))
@@ -69,7 +84,7 @@
        (tg/fmap (fn [v]
                   (str v "@example.net")))))
 
-(defn uri
+(defgen uri
   []
   (tg/let [scheme (tg/elements ["http" "https"])
            domain (as-> (word-string) $
@@ -78,11 +93,11 @@
            ext    (tg/elements ["net" "com" "org" "app" "io"])]
     (u/uri (str scheme "://" domain "." ext))))
 
-(defn uuid
+(defgen uuid
   []
   (tg/fmap (fn [_] (uuid/next)) (small-int)))
 
-(defn subseq
+(defgen subseq
   "Given a collection, generates \"subsequences\" which are sequences
   of (not necessarily contiguous) elements from the original
   collection, in the same order. For collections of distinct elements
@@ -98,53 +113,52 @@
                           (c/map second))
                          (c/map list bools elements)))))))
 
-(defn map-of
+(defgen map-of
   ([kg vg]
    (tg/map kg vg {:min-elements 1 :max-elements 3}))
   ([kg vg opts]
    (tg/map kg vg opts)))
 
-(defn elements
+(defgen elements
   [s]
   (tg/elements s))
 
-(defn one-of
+(defgen one-of
   [& gens]
   (tg/one-of (into [] gens)))
 
-(defn fmap
+(defgen fmap
   [f g]
   (tg/fmap f g))
 
-(defn filter
+(defgen filter
   [pred gen]
   (tg/such-that pred gen 100))
 
-(defn mcat
+(defgen mcat
   [f g]
   (tg/bind g f))
 
-(defn tuple
+(defgen tuple
   [& opts]
   (apply tg/tuple opts))
 
-(defn vector
+(defgen vector
   [& opts]
   (apply tg/vector opts))
 
-(defn set
+(defgen set
   [g]
   (tg/set g))
 
 ;; Static Generators
 
-(def boolean tg/boolean)
+(def boolean (when enabled? tg/boolean))
 (def text (word-string))
 (def double (small-double))
 (def int (small-int))
 (def keyword (word-keyword))
 
-(def any
-  (tg/one-of [text boolean double int keyword]))
+(def any (when enabled? (tg/one-of [text boolean double int keyword])))
 
-(def not-empty tg/not-empty)
+(def not-empty (when enabled? tg/not-empty))

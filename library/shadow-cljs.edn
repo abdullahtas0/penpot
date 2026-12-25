@@ -37,7 +37,8 @@
     :warnings {:fn-deprecated false}}
 
    :release
-   {:closure-defines {app.common.data.macros/lazy-delay? true}
+   {:closure-defines {app.common.data.macros/lazy-delay? true
+                      app.common.schema.generators/enabled? false}
     :compiler-options
     {:fn-invoke-direct true
      :optimizations :simple
